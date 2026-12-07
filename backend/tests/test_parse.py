@@ -71,7 +71,7 @@ def test_failure():
 def test_args_use_pinned_ip_and_sni():
     a = build_args(Target("example.com", 443, "93.184.216.34"), groups="X25519MLKEM768", version="tls1_3")
     assert a[1:4] == ["s_client", "-connect", "93.184.216.34:443"]
-    assert "-servername" in a and "example.com" in a and "-tls1_3" in a
+    assert a[a.index("-servername") + 1] == "example.com" and "-tls1_3" in a
     assert build_args(Target("example.com", 443, "2606:4700::1"))[3] == "[2606:4700::1]:443"
     legacy = build_args(Target("example.com", 443, "1.2.3.4"), version="tls1")
     assert "@SECLEVEL=0" in legacy[-1]
