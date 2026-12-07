@@ -1,0 +1,21 @@
+# Render Blueprint: free Docker web service for the TLS backend.
+# Deploy: https://render.com/deploy?repo=https://github.com/brevitech/pqc-inspector
+services:
+  - type: web
+    name: pqc-inspector-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - backend/**
+        - shared/rules/**
+    envVars:
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+      - key: ALLOWED_ORIGINS
+        value: https://brevitech.github.io

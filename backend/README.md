@@ -46,14 +46,14 @@ curl 'localhost:7860/api/v1/tls?target=cloudflare.com'
 
 Tests: `cd backend && pip install -r requirements-dev.txt && python -m pytest`
 
-## Deploy to Hugging Face Spaces (free)
+## Deploy to Render (free, default)
 
-1. Create a write token at https://huggingface.co/settings/tokens.
-2. In GitHub, open repo **Settings > Secrets and variables > Actions** and add:
-   - the secret `HF_TOKEN`
-   - the variable `HF_SPACE`, for example `your-hf-user/pqc-inspector-api`
-   - the variable `PQC_API_URL`, for example `https://your-hf-user-pqc-inspector-api.hf.space`
-3. Run the **Deploy TLS backend to Hugging Face** workflow. It creates the Space if needed.
-4. Re-run **Deploy to GitHub Pages** so the site picks up `PQC_API_URL`.
+1. Open https://render.com/deploy?repo=https://github.com/brevitech/pqc-inspector, sign in with GitHub, and click **Apply**. Render reads `render.yaml` and builds `backend/Dockerfile`.
+2. Copy the service URL (for example `https://pqc-inspector-api.onrender.com`) into the GitHub repo variable `PQC_API_URL`.
+3. Re-run **Deploy to GitHub Pages**.
 
-Free Spaces sleep when idle, so the first scan after a pause can take about 30 s while the Space wakes up.
+Pushes to `main` that touch `backend/` or `shared/rules/` redeploy automatically. On the free plan the service sleeps after 15 minutes idle, so the first scan after a pause takes about a minute.
+
+## Alternative: Hugging Face Spaces (needs HF PRO for Docker)
+
+Set the repo secret `HF_TOKEN` and the variable `HF_SPACE`, then run **Deploy TLS backend to Hugging Face** manually.
