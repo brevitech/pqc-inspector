@@ -3,6 +3,7 @@ import { FolderOpen, FileCode2, GitBranch, Globe, Upload, Sparkles, Lock } from 
 import { Button, Card } from './ui'
 import { filesFromDrop, filesFromInput, type PickedFile } from '../lib/dropFiles'
 import { parseRepoInput, type RepoRef } from '../lib/github'
+import { API_URL } from '../lib/tls'
 
 type Tab = 'local' | 'github' | 'tls'
 
@@ -11,6 +12,7 @@ export function InputPanel(props: {
   onLocal: (files: PickedFile[], includeVendor: boolean) => void
   onGithub: (target: RepoRef, token: string | undefined, includeVendor: boolean) => void
   onDemo: () => void
+  onTls: (target: string) => void
 }) {
   const [tab, setTab] = useState<Tab>('local')
   const [includeVendor, setIncludeVendor] = useState(false)
@@ -18,6 +20,7 @@ export function InputPanel(props: {
   const [repo, setRepo] = useState('')
   const [token, setToken] = useState('')
   const [repoErr, setRepoErr] = useState<string | null>(null)
+  const [site, setSite] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const dirRef = useRef<HTMLInputElement>(null)
 
@@ -55,7 +58,6 @@ export function InputPanel(props: {
             className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 -mb-px ${tab === id ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
           >
             <Icon size={16} /> {label}
-            {id === 'tls' && <span className="rounded bg-slate-100 px-1.5 text-[10px] uppercase text-slate-500">v0.2</span>}
           </button>
         ))}
       </div>
@@ -151,10 +153,39 @@ export function InputPanel(props: {
         )}
 
         {tab === 'tls' && (
-          <div className="rounded-xl bg-slate-50 p-6 text-sm text-slate-600">
-            <p className="font-medium text-slate-800">Website and TLS assessment arrives in v0.2.</p>
-            <p className="mt-1">It needs a small backend (OpenSSL 3.5+) to test negotiated protocol versions, certificate algorithms and hybrid groups such as X25519MLKEM768. The browser scanner keeps working without it.</p>
-          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (site.trim()) props.onTls(site.trim())
+            }}
+            className="space-y-3"
+          >
+            <label className="block text-sm font-medium text-slate-700" htmlFor="site">
+              Website
+            </label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                id="site"
+                value={site}
+                onChange={(e) => setSite(e.target.value)}
+                placeholder="example.com or https://example.com"
+                className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
+                autoComplete="off"
+                spellCheck={false}
+                disabled={!API_URL}
+              />
+              <Button type="submit" disabled={props.busy || !site.trim() || !API_URL}>
+                <Globe size={16} /> Scan website
+              </Button>
+            </div>
+            {API_URL ? (
+              <p className="text-xs text-slate-500">
+                Our scanner (OpenSSL 3.5) connects to the site on port 443 or 8443 and checks TLS versions, the negotiated key exchange, hybrid ML-KEM groups (X25519MLKEM768 and others) and the certificate. Only the domain is sent; results are cached for 10 minutes.
+              </p>
+            ) : (
+              <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">The TLS scanner backend is not configured for this deployment. Code and repository scans still work.</p>
+            )}
+          </form>
         )}
 
         {tab !== 'tls' && (

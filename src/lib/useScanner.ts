@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import type { WorkerRequest, WorkerResponse } from '../worker/scan.worker'
 import type { ScanResult } from './types'
+import { scanTls } from './tls'
 
 export interface Progress {
   phase: string
@@ -10,6 +11,7 @@ export interface Progress {
 
 export function useScanner() {
   const workerRef = useRef<Worker | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<Progress | null>(null)
   const [result, setResult] = useState<ScanResult | null>(null)
@@ -18,6 +20,8 @@ export function useScanner() {
   const cancel = useCallback(() => {
     workerRef.current?.terminate()
     workerRef.current = null
+    abortRef.current?.abort()
+    abortRef.current = null
     setBusy(false)
     setProgress(null)
   }, [])
@@ -51,5 +55,28 @@ export function useScanner() {
     [cancel],
   )
 
-  return { run, cancel, busy, progress, result, error, setResult }
+  const runTls = useCallback(
+    async (target: string) => {
+      cancel()
+      setError(null)
+      setBusy(true)
+      setProgress({ phase: 'Running TLS handshakes (about 10 s)', done: 0, total: 0 })
+      const ac = new AbortController()
+      abortRef.current = ac
+      try {
+        setResult(await scanTls(target, ac.signal))
+      } catch (e) {
+        if ((e as Error).name !== 'AbortError') setError((e as Error).message)
+      } finally {
+        if (abortRef.current === ac) {
+          abortRef.current = null
+          setBusy(false)
+          setProgress(null)
+        }
+      }
+    },
+    [cancel],
+  )
+
+  return { run, runTls, cancel, busy, progress, result, error, setResult }
 }

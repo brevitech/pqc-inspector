@@ -5,6 +5,7 @@ import { computeScore, SCORING_EXPLAINER } from '../lib/scoring'
 import { summarise, buildHtmlReport, buildJsonReport, download, printHtml, reportFileStem } from '../lib/report'
 import { QUANTUM_LABELS, SEVERITY_ORDER, rulesById } from '../lib/rules'
 import { Button, Card, SevPill, SEV_STYLES } from './ui'
+import { TlsDetails } from './TlsDetails'
 
 const GRADE_COLOR: Record<string, string> = { A: 'text-emerald-600', B: 'text-teal-600', C: 'text-amber-600', D: 'text-orange-600', F: 'text-red-700' }
 
@@ -82,7 +83,9 @@ export function Results({ result }: { result: ScanResult }) {
             {result.source.ref && <span className="text-slate-500"> @ {result.source.ref}</span>}
           </p>
           <p className="text-slate-600">
-            {result.stats.filesScanned} files · {(result.stats.bytesScanned / 1024).toFixed(0)} KB · {result.stats.durationMs} ms
+            {result.source.kind === 'tls'
+              ? `Live TLS scan · ${result.stats.durationMs} ms${result.cached ? ' · cached result' : ''}`
+              : `${result.stats.filesScanned} files · ${(result.stats.bytesScanned / 1024).toFixed(0)} KB · ${result.stats.durationMs} ms`}
           </p>
           <div className="mt-3 flex items-start gap-2">
             {shorHits.length ? <ShieldAlert className="mt-0.5 shrink-0 text-orange-600" size={16} /> : <ShieldCheck className="mt-0.5 shrink-0 text-emerald-600" size={16} />}
@@ -117,6 +120,8 @@ export function Results({ result }: { result: ScanResult }) {
         </Button>
       </div>
 
+      {result.tls && <TlsDetails tls={result.tls} />}
+
       <Card>
         <div className="border-b border-slate-200 px-5 py-3">
           <h2 className="font-semibold text-slate-800">Cryptographic inventory</h2>
@@ -128,7 +133,7 @@ export function Results({ result }: { result: ScanResult }) {
                 <th className="px-5 py-2">Algorithm</th>
                 <th className="px-5 py-2">Quantum class</th>
                 <th className="px-5 py-2 text-right">Occurrences</th>
-                <th className="px-5 py-2 text-right">Files</th>
+                <th className="px-5 py-2 text-right">{result.source.kind === 'tls' ? 'Endpoints' : 'Files'}</th>
               </tr>
             </thead>
             <tbody>
@@ -202,7 +207,8 @@ export function Results({ result }: { result: ScanResult }) {
                           {findings.slice(0, 500).map((f, i) => (
                             <tr key={i} className="border-t border-slate-100 first:border-t-0 align-top">
                               <td className="whitespace-nowrap px-3 py-1.5 font-mono text-brand-700">
-                                {f.file}:{f.line}
+                                {f.file}
+                                {f.line > 0 && `:${f.line}`}
                               </td>
                               <td className="whitespace-nowrap px-2 py-1.5 text-slate-500">
                                 {f.confidence}
@@ -242,7 +248,10 @@ export function Results({ result }: { result: ScanResult }) {
         </Card>
       )}
       <p className="flex items-center gap-1.5 text-xs text-slate-500">
-        <Info size={12} /> Static pattern analysis shows potential exposure, not proven exploitability. A PQC library reference is not proof of PQC use.
+        <Info size={12} />{' '}
+        {result.source.kind === 'tls'
+          ? 'Results reflect what the server accepted from our scanner at scan time; CDNs and load balancers can vary by region.'
+          : 'Static pattern analysis shows potential exposure, not proven exploitability. A PQC library reference is not proof of PQC use.'}
       </p>
     </div>
   )
