@@ -22,7 +22,7 @@ The **Website TLS** tab calls a small FastAPI backend ([`backend/`](backend/READ
 - which TLS versions (1.0 to 1.3) are enabled
 - the certificate's algorithm, key size and trust status
 
-The backend has an SSRF guard, rate limits, a cache and a concurrency cap. The site works without it; the TLS tab is disabled until `PQC_API_URL` is set. See [backend/README.md](backend/README.md) for the Hugging Face Spaces setup.
+The backend has an SSRF guard, rate limits, a cache and a concurrency cap. The site works without it; the TLS tab is disabled until `PQC_API_URL` is set. See [backend/README.md](backend/README.md) for hosting setup (Render free tier by default).
 
 ## Rules
 

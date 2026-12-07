@@ -1,10 +1,8 @@
 name: Deploy TLS backend to Hugging Face
 
 # Requires: repository secret HF_TOKEN (write token) and repository variable HF_SPACE (e.g. brevitech/pqc-inspector-api).
+# Manual only: Hugging Face Docker Spaces need a PRO plan. The default host is Render (render.yaml).
 on:
-  push:
-    branches: [main]
-    paths: ['backend/**', 'shared/rules/**', '.github/workflows/deploy-backend.yml']
   workflow_dispatch:
 
 permissions:
