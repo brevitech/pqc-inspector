@@ -1,0 +1,387 @@
+{
+  "schemaVersion": 1,
+  "rulesetVersion": "0.1.0",
+  "notes": "Patterns are written in the common subset of ECMAScript and Python 're' syntax. 'ignoreCase' maps to the JS 'i' flag and Python re.IGNORECASE. Do not use inline flags.",
+  "quantumClasses": {
+    "shor": "Public-key algorithm broken by Shor's algorithm on a cryptographically relevant quantum computer (CRQC).",
+    "grover": "Symmetric algorithm whose effective strength is roughly halved by Grover's algorithm.",
+    "hash-margin": "Hash function whose quantum security margin should be checked for the use case.",
+    "classical-broken": "Insecure today, independently of quantum computing.",
+    "quantum-resistant": "Not inherently quantum-vulnerable at the parameters used.",
+    "pqc": "NIST post-quantum algorithm (FIPS 203 / 204 / 205) or a precursor.",
+    "hybrid": "Hybrid classical + post-quantum key establishment.",
+    "protocol": "Protocol version or configuration that limits post-quantum migration.",
+    "secret": "Key material in source; a hygiene issue regardless of algorithm."
+  },
+  "rules": [
+    {
+      "id": "PKC-RSA-API", "title": "RSA used via a crypto API", "algorithm": "RSA",
+      "quantum": "shor", "severity": "high", "confidence": "high", "posture": "negative",
+      "ignoreCase": false,
+      "patterns": [
+        "\\bRSA_(generate_key(_ex)?|new|public_encrypt|private_decrypt|private_encrypt|sign|verify)\\b",
+        "\\bEVP_PKEY_RSA(_PSS)?\\b",
+        "(KeyPairGenerator|KeyFactory|Cipher)\\.getInstance\\(\\s*\"RSA",
+        "\\b(SHA\\d+|MD5)with(RSA|RSAandMGF1)\\b",
+        "\\brsa\\.(generate_private_key|GenerateKey|GenerateMultiPrimeKey|EncryptOAEP|EncryptPKCS1v15|SignPKCS1v15|SignPSS)\\b",
+        "\\bfrom\\s+Crypto(dome)?\\.PublicKey\\s+import\\s+[^\\n]*\\bRSA\\b",
+        "\\bfrom\\s+cryptography\\.hazmat\\.primitives\\.asymmetric\\s+import\\s+[^\\n]*\\brsa\\b",
+        "\"crypto/rsa\"",
+        "\\bgenerateKeyPair(Sync)?\\(\\s*['\"]rsa(-pss)?['\"]",
+        "\\bRSA(CryptoServiceProvider|Cng|OpenSsl)\\b",
+        "\\bRSA\\.Create\\(",
+        "\\bRsa(Private|Public)Key\\b",
+        "\\bnew\\s+NodeRSA\\b"
+      ],
+      "description": "RSA encryption, key transport and signatures rely on integer factorisation, which Shor's algorithm solves efficiently. Data encrypted with RSA today can be harvested and decrypted later.",
+      "recommendation": "Plan migration to ML-KEM (FIPS 203) for key establishment and ML-DSA (FIPS 204) or SLH-DSA (FIPS 205) for signatures. Use hybrid modes during transition.",
+      "references": ["FIPS 203", "FIPS 204", "NIST IR 8547"]
+    },
+    {
+      "id": "PKC-RSA-JWT", "title": "RSA-based JWT/JOSE algorithm", "algorithm": "RSA",
+      "quantum": "shor", "severity": "medium", "confidence": "medium", "posture": "negative",
+      "ignoreCase": false,
+      "patterns": ["['\"](RS|PS)(256|384|512)['\"]", "\\bRSA-OAEP(-256)?\\b", "['\"]RSA1_5['\"]"],
+      "description": "JWT/JOSE algorithms RS*/PS* sign with RSA and RSA-OAEP encrypts with RSA. Signatures become forgeable once a CRQC exists.",
+      "recommendation": "Track IETF JOSE work on ML-DSA; keep token lifetimes short and design for algorithm agility.",
+      "references": ["FIPS 204", "RFC 7518"]
+    },
+    {
+      "id": "PKC-RSA-KEY", "title": "RSA key material or SSH RSA key", "algorithm": "RSA",
+      "quantum": "shor", "severity": "medium", "confidence": "high", "posture": "negative",
+      "ignoreCase": false,
+      "patterns": ["-----BEGIN RSA (PUBLIC|PRIVATE) KEY-----", "\\bssh-rsa\\s+AAAA", "\\brsa-sha2-(256|512)\\b"],
+      "description": "RSA keys or SSH RSA host/user keys. These are vulnerable to Shor's algorithm.",
+      "recommendation": "Inventory where these keys are used and their lifetime. Plan rotation to post-quantum or hybrid alternatives as support lands (e.g. OpenSSH mlkem768x25519-sha256 for key exchange).",
+      "references": ["NIST IR 8547"]
+    },
+    {
+      "id": "PKC-ECDH", "title": "ECDH / X25519 / X448 key agreement", "algorithm": "ECDH",
+      "quantum": "shor", "severity": "high", "confidence": "high", "posture": "negative",
+      "ignoreCase": false,
+      "patterns": [
+        "\\bECDH(E)?\\b",
+        "\\bcreateECDH\\(",
+        "\"crypto/ecdh\"",
+        "\\bec\\.ECDH\\(\\)",
+        "KeyAgreement\\.getInstance\\(\\s*\"(ECDH|XDH|X25519|X448)\"",
+        "\\bEVP_PKEY_(X25519|X448)\\b",
+        "\\b[Xx](25519|448)(?![A-Za-z0-9_]*(MLKEM|Kyber|mlkem|kyber))(PrivateKey|PublicKey)?\\b",
+        "\\bx25519[-_]dalek\\b",
+        "\\bcrypto_(box|kx|scalarmult)(_keypair|_curve25519)?\\b",
+        "\\bcurve25519\\b",
+        "\\becdh\\.(P256|P384|P521|X25519)\\(\\)"
+      ],
+      "description": "Elliptic-curve Diffie-Hellman (including X25519/X448) relies on the discrete-log problem, which Shor's algorithm breaks. Session keys are exposed to harvest-now-decrypt-later.",
+      "recommendation": "Adopt hybrid key establishment such as X25519MLKEM768 (TLS) or X25519 + ML-KEM-768 at the application layer, then move to ML-KEM.",
+      "references": ["FIPS 203", "draft-ietf-tls-ecdhe-mlkem"]
+    },
+    {
+      "id": "PKC-DH", "title": "Finite-field Diffie-Hellman", "algorithm": "Diffie-Hellman",
+      "quantum": "shor", "severity": "high", "confidence": "high", "posture": "negative",
+      "ignoreCase": false,
+      "patterns": [
+        "\\b[Dd]iffie[- ]?[Hh]ellman\\b",
+        "\\bDH_(generate_key|generate_parameters(_ex)?|compute_key|new)\\b",
+        "\\bcreateDiffieHellman(Group)?\\(",
+        "\\bdh\\.generate_parameters\\(",
+        "KeyAgreement\\.getInstance\\(\\s*\"DH\"",
+        "\\bffdhe(2048|3072|4096|6144|8192)\\b",
+        "\\bDHE-(RSA|DSS)-",
+        "\\bssl_dhparam\\b",
+        "\\bdiffie-hellman-group[\\w-]*"
+      ],
+      "description": "Finite-field Diffie-Hellman is broken by Shor's algorithm.",
+      "recommendation": "Replace with ML-KEM or a hybrid KEM. Prefer TLS 1.3 with X25519MLKEM768.",
+      "references": ["FIPS 203"]
+    },
+    {
+      "id": "PKC-ECDSA", "title": "ECDSA signatures", "algorithm": "ECDSA",
+      "quantum": "shor", "severity": "medium", "confidence": "high", "posture": "negative",
+      "ignoreCase": false,
+      "patterns": [
+        "\\bECDSA\\b",
+        "\"crypto/ecdsa\"",
+        "\\bec\\.generate_private_key\\(",
+        "\\bSHA\\d+with(ECDSA|PLAIN-ECDSA)\\b",
+        "['\"]ES(256K?|384|512)['\"]",
+        "\\becdsa-sha2-nistp(256|384|521)\\b",
+        "-----BEGIN EC PRIVATE KEY-----",
+        "KeyPairGenerator\\.getInstance\\(\\s*\"EC\""
+      ],
+      "description": "ECDSA signatures rely on elliptic-curve discrete log and become forgeable with a CRQC. Long-lived signatures (firmware, roots of trust, documents) are most exposed.",
+      "recommendation": "Plan migration to ML-DSA (FIPS 204) or SLH-DSA (FIPS 205); consider composite/hybrid signatures during transition.",
+      "references": ["FIPS 204", "FIPS 205"]
+    },
+    {
+      "id": "PKC-EDDSA", "title": "EdDSA (Ed25519 / Ed448) signatures", "algorithm": "EdDSA",
+      "quantum": "shor", "severity": "medium", "confidence": "high", "posture": "negative",
+      "ignoreCase": false,
+      "patterns": ["\\b[Ee]d(25519|448)\\b", "\\bEdDSA\\b", "\\bssh-ed25519\\b", "\\bnacl\\.signing\\b", "\\bcrypto_sign_(keypair|detached|ed25519\\w*)\\b", "\\bed25519[-_]dalek\\b", "\\bEVP_PKEY_ED(25519|448)\\b"],
+      "description": "Ed25519/Ed448 are elliptic-curve signatures and are vulnerable to Shor's algorithm.",
+      "recommendation": "Plan migration to ML-DSA or SLH-DSA; keep signing code algorithm-agile.",
+      "references": ["FIPS 204", "FIPS 205"]
+    },
+    {
+      "id": "PKC-DSA", "title": "DSA signatures", "algorithm": "DSA",
+      "quantum": "shor", "severity": "high", "confidence": "medium", "posture": "negative",
+      "ignoreCase": false,
+      "patterns": ["(?<![-_A-Za-z])DSA\\b(?!-)", "\\bssh-dss\\b", "-----BEGIN DSA PRIVATE KEY-----", "\\bSHA\\d*withDSA\\b", "\\bEVP_PKEY_DSA\\b"],
+      "description": "DSA is deprecated for signature generation (FIPS 186-5) and is broken by Shor's algorithm.",
+      "recommendation": "Remove DSA. Use ML-DSA (FIPS 204) or, short term, a currently approved classical scheme in a hybrid design.",
+      "references": ["FIPS 186-5", "FIPS 204"]
+    },
+    {
+      "id": "PKC-ECC-CURVE", "title": "Classical elliptic curve parameters", "algorithm": "ECC",
+      "quantum": "shor", "severity": "medium", "confidence": "medium", "posture": "negative",
+      "ignoreCase": false,
+      "patterns": ["\\b(secp(192|224|256|384|521)(r1|k1)|prime(192|256)v1|brainpoolP\\d+(r1|t1))\\b", "\\bNIST[ _-]?P-?(256|384|521)\\b", "['\"]P-(256|384|521)['\"]", "\\belliptic\\.P(224|256|384|521)\\(\\)", "\\bSECP(256R1|384R1|521R1|256K1)\\b"],
+      "description": "Elliptic curve parameters indicate ECDH or ECDSA usage, both vulnerable to Shor's algorithm.",
+      "recommendation": "Identify what the curve is used for (key agreement or signatures) and map it to ML-KEM or ML-DSA respectively.",
+      "references": ["FIPS 203", "FIPS 204"]
+    },
+    {
+      "id": "SYM-AES-128", "title": "AES-128", "algorithm": "AES-128",
+      "quantum": "grover", "severity": "low", "confidence": "high", "posture": "neutral",
+      "ignoreCase": true,
+      "patterns": ["\\baes[-_]?128([-_](gcm|cbc|ctr|ccm|ecb|cfb|ofb|xts))?\\b", "\\bAES128\\w*", "\\bTLS_AES_128_\\w+", "\\bAES_128_\\w+"],
+      "description": "Grover's algorithm reduces AES-128 to roughly 64-bit quantum work in theory. NIST still considers AES-128 acceptable, but long-lived or high-value data warrants more margin.",
+      "recommendation": "Prefer AES-256 for long-lived secrets and new designs.",
+      "references": ["NIST IR 8547", "CNSA 2.0"]
+    },
+    {
+      "id": "SYM-AES-192", "title": "AES-192", "algorithm": "AES-192",
+      "quantum": "grover", "severity": "info", "confidence": "high", "posture": "neutral",
+      "ignoreCase": true,
+      "patterns": ["\\baes[-_]?192([-_](gcm|cbc|ctr|ccm|ecb|cfb|ofb))?\\b", "\\bAES_192_\\w+"],
+      "description": "AES-192 retains an adequate margin against Grover's algorithm.",
+      "recommendation": "No action needed for quantum resistance; AES-256 is the common standard choice.",
+      "references": ["NIST IR 8547"]
+    },
+    {
+      "id": "SYM-AES-256", "title": "AES-256", "algorithm": "AES-256",
+      "quantum": "quantum-resistant", "severity": "info", "confidence": "high", "posture": "positive",
+      "ignoreCase": true,
+      "patterns": ["\\baes[-_]?256([-_](gcm|cbc|ctr|ccm|ecb|cfb|ofb|xts|siv|kw))?\\b", "\\bTLS_AES_256_\\w+", "\\bAES_256_\\w+", "\\bchacha20([-_]?poly1305)?\\b", "\\bxchacha20\\w*"],
+      "description": "AES-256 and ChaCha20 (256-bit key) keep a strong margin against Grover's algorithm.",
+      "recommendation": "No change needed. Make sure keys are established with a quantum-safe mechanism.",
+      "references": ["CNSA 2.0"]
+    },
+    {
+      "id": "SYM-ECB", "title": "ECB block cipher mode", "algorithm": "ECB mode",
+      "quantum": "classical-broken", "severity": "medium", "confidence": "high", "posture": "negative",
+      "ignoreCase": false,
+      "patterns": ["\\b(AES|DES|DESede)/ECB\\b", "\\bMODE_ECB\\b", "\\baes-(128|192|256)-ecb\\b", "\\bmodes\\.ECB\\(", "\\bEVP_aes_(128|192|256)_ecb\\b"],
+      "description": "ECB mode leaks plaintext patterns and is insecure regardless of key size.",
+      "recommendation": "Use an AEAD mode such as AES-256-GCM.",
+      "references": ["NIST SP 800-38A"]
+    },
+    {
+      "id": "SYM-DES", "title": "DES", "algorithm": "DES",
+      "quantum": "classical-broken", "severity": "critical", "confidence": "high", "posture": "negative",
+      "ignoreCase": false,
+      "patterns": ["\\bDES/(CBC|ECB|CFB|OFB)\\b", "Cipher\\.getInstance\\(\\s*\"DES\"", "\\bDES\\.new\\(", "\\bdes-(cbc|ecb|cfb|ofb)\\b", "\\bEVP_des_(cbc|ecb|cfb\\w*|ofb)\\b", "\\bDES_(ecb|ncbc|cbc)_encrypt\\b", "\\bDESCryptoServiceProvider\\b"],
+      "description": "Single DES has a 56-bit key and is brute-forceable today.",
+      "recommendation": "Replace with AES-256-GCM.",
+      "references": ["NIST SP 800-131A"]
+    },
+    {
+      "id": "SYM-3DES", "title": "Triple DES (3DES / TDEA)", "algorithm": "3DES",
+      "quantum": "classical-broken", "severity": "high", "confidence": "high", "posture": "negative",
+      "ignoreCase": false,
+      "patterns": ["\\b3DES\\b", "\\bDESede\\b", "\\bTripleDES\\w*", "\\bdes-ede3?(-cbc)?\\b", "\\bDES3\\b", "\\bEVP_des_ede3?\\w*", "\\bDES-CBC3-SHA\\b", "_3DES_EDE_"],
+      "description": "3DES is disallowed by NIST after 2023 (64-bit block, Sweet32).",
+      "recommendation": "Replace with AES-256-GCM.",
+      "references": ["NIST SP 800-131A Rev. 2"]
+    },
+    {
+      "id": "SYM-RC4", "title": "RC4 stream cipher", "algorithm": "RC4",
+      "quantum": "classical-broken", "severity": "critical", "confidence": "high", "posture": "negative",
+      "ignoreCase": false,
+      "patterns": ["\\b(A?RC4|rc4|arcfour)\\b", "\\bEVP_rc4\\b", "_RC4_128_"],
+      "description": "RC4 has practical biases and is prohibited in TLS (RFC 7465).",
+      "recommendation": "Replace with AES-256-GCM or ChaCha20-Poly1305.",
+      "references": ["RFC 7465"]
+    },
+    {
+      "id": "HASH-MD5", "title": "MD5", "algorithm": "MD5",
+      "quantum": "classical-broken", "severity": "high", "confidence": "high", "posture": "negative",
+      "ignoreCase": true,
+      "patterns": ["\\bmd5\\b", "\\bhashlib\\.md5\\b", "createHash\\(\\s*['\"]md5['\"]", "MessageDigest\\.getInstance\\(\\s*\"MD5\"", "\\bEVP_md5\\b"],
+      "description": "MD5 is collision-broken. Acceptable only for non-security checksums.",
+      "recommendation": "Use SHA-256 or SHA-3 for integrity; for passwords use Argon2id, scrypt or PBKDF2.",
+      "references": ["RFC 6151"]
+    },
+    {
+      "id": "HASH-SHA1", "title": "SHA-1", "algorithm": "SHA-1",
+      "quantum": "classical-broken", "severity": "high", "confidence": "high", "posture": "negative",
+      "ignoreCase": true,
+      "patterns": ["\\bsha-?1\\b", "\\bSHA1with\\w+", "\\bhashlib\\.sha1\\b", "createHash\\(\\s*['\"]sha1['\"]", "\\bEVP_sha1\\b", "\\bhmac-sha1\\b"],
+      "description": "SHA-1 is collision-broken (SHAttered) and NIST is retiring it by 2030.",
+      "recommendation": "Use SHA-256, SHA-384 or SHA-3. HMAC-SHA1 is less urgent but should be migrated.",
+      "references": ["NIST SP 800-131A", "NIST SHA-1 transition"]
+    },
+    {
+      "id": "HASH-SHA224", "title": "SHA-224", "algorithm": "SHA-224",
+      "quantum": "hash-margin", "severity": "low", "confidence": "high", "posture": "neutral",
+      "ignoreCase": true,
+      "patterns": ["\\bsha-?224\\b", "\\bsha3[-_]224\\b"],
+      "description": "SHA-224 gives 112-bit classical collision resistance, below the margin recommended for long-term and quantum-aware designs.",
+      "recommendation": "Use SHA-256 or stronger; SHA-384/SHA-512 for long-term assurance.",
+      "references": ["NIST IR 8547", "CNSA 2.0"]
+    },
+    {
+      "id": "HASH-SHA256", "title": "SHA-256", "algorithm": "SHA-256",
+      "quantum": "hash-margin", "severity": "info", "confidence": "high", "posture": "neutral",
+      "ignoreCase": true,
+      "patterns": ["\\bsha-?256\\b", "\\bsha3[-_]256\\b", "\\bhashlib\\.sha256\\b"],
+      "description": "SHA-256 remains acceptable against known quantum attacks for most uses.",
+      "recommendation": "No change needed for most uses. CNSA 2.0 systems should prefer SHA-384 or SHA-512.",
+      "references": ["CNSA 2.0"]
+    },
+    {
+      "id": "HASH-SHA384-512", "title": "SHA-384 / SHA-512 / SHA-3", "algorithm": "SHA-384/512",
+      "quantum": "quantum-resistant", "severity": "info", "confidence": "high", "posture": "positive",
+      "ignoreCase": true,
+      "patterns": ["\\bsha-?(384|512)\\b", "\\bsha3[-_](384|512)\\b", "\\bshake(128|256)\\b", "\\bblake(2b|2s|3)\\b"],
+      "description": "Large-output hash functions with a comfortable quantum margin.",
+      "recommendation": "No change needed.",
+      "references": ["CNSA 2.0", "FIPS 202"]
+    },
+    {
+      "id": "TLS-LEGACY", "title": "SSL / TLS 1.0 / TLS 1.1 enabled", "algorithm": "TLS 1.0/1.1",
+      "quantum": "classical-broken", "severity": "high", "confidence": "high", "posture": "negative",
+      "ignoreCase": false,
+      "patterns": [
+        "\\bSSLv[23]\\b",
+        "\\bTLSv1(\\.0)?(?![.\\d_])",
+        "\\bTLSv1[._]1\\b",
+        "PROTOCOL_(TLSv1(_1)?|SSLv23|SSLv3)\\b",
+        "\\bTLS1(_1)?_VERSION\\b",
+        "\\btls\\.VersionTLS1[01]\\b",
+        "\\bTLS 1\\.[01]\\b",
+        "SslProtocols\\.(Tls|Tls11|Ssl3|Ssl2)\\b"
+      ],
+      "description": "SSL and TLS 1.0/1.1 are deprecated (RFC 8996) and cannot carry post-quantum key exchange.",
+      "recommendation": "Require TLS 1.3 (minimum TLS 1.2) and remove legacy protocol versions.",
+      "references": ["RFC 8996"]
+    },
+    {
+      "id": "TLS-12", "title": "TLS 1.2 configured", "algorithm": "TLS 1.2",
+      "quantum": "protocol", "severity": "low", "confidence": "high", "posture": "neutral",
+      "ignoreCase": false,
+      "patterns": ["\\bTLSv1[._]2\\b", "\\bTLS1_2_VERSION\\b", "\\btls\\.VersionTLS12\\b", "\\bTLS 1\\.2\\b", "SslProtocols\\.Tls12\\b", "PROTOCOL_TLSv1_2\\b"],
+      "description": "TLS 1.2 is still acceptable, but standardised hybrid post-quantum key exchange is defined for TLS 1.3 only.",
+      "recommendation": "Prefer TLS 1.3 so hybrid groups such as X25519MLKEM768 can be negotiated.",
+      "references": ["RFC 8446", "draft-ietf-tls-ecdhe-mlkem"]
+    },
+    {
+      "id": "TLS-13", "title": "TLS 1.3 configured", "algorithm": "TLS 1.3",
+      "quantum": "protocol", "severity": "info", "confidence": "high", "posture": "positive",
+      "ignoreCase": false,
+      "patterns": ["\\bTLSv1[._]3\\b", "\\bTLS1_3_VERSION\\b", "\\btls\\.VersionTLS13\\b", "\\bTLS 1\\.3\\b", "SslProtocols\\.Tls13\\b"],
+      "description": "TLS 1.3 is a prerequisite for hybrid post-quantum key exchange.",
+      "recommendation": "Enable the X25519MLKEM768 group where your TLS library supports it (e.g. OpenSSL 3.5+, BoringSSL, Go 1.24+).",
+      "references": ["RFC 8446"]
+    },
+    {
+      "id": "TLS-RSA-KEX", "title": "Static RSA key-exchange cipher suite", "algorithm": "RSA",
+      "quantum": "shor", "severity": "high", "confidence": "high", "posture": "negative",
+      "ignoreCase": false,
+      "patterns": ["\\bTLS_RSA_WITH_\\w+", "(?<![-\\w])AES(128|256)-(GCM-)?SHA(256|384)?\\b"],
+      "description": "Static RSA key exchange has no forward secrecy and is broken by Shor's algorithm.",
+      "recommendation": "Remove TLS_RSA_* suites; use TLS 1.3 with a hybrid PQ group.",
+      "references": ["RFC 8446"]
+    },
+    {
+      "id": "SECRET-PRIVATE-KEY", "title": "Private key embedded in source", "algorithm": "Key material",
+      "quantum": "secret", "severity": "critical", "confidence": "high", "posture": "negative",
+      "ignoreCase": false, "redact": true,
+      "patterns": ["-----BEGIN ((RSA|EC|DSA|OPENSSH|ENCRYPTED) )?PRIVATE KEY-----"],
+      "description": "A private key appears in the scanned files. This is a credential leak independent of the algorithm.",
+      "recommendation": "Remove the key from source control, rotate it, and load keys from a secrets manager or HSM.",
+      "references": ["OWASP Secrets Management"]
+    },
+    {
+      "id": "PQC-MLKEM", "title": "ML-KEM (FIPS 203)", "algorithm": "ML-KEM",
+      "quantum": "pqc", "severity": "info", "confidence": "high", "posture": "positive",
+      "ignoreCase": true,
+      "patterns": ["\\bml[-_]?kem([-_]?(512|768|1024))?\\b", "\\bmlkem(512|768|1024)\\b"],
+      "description": "ML-KEM is the NIST-standardised post-quantum key-encapsulation mechanism.",
+      "recommendation": "Confirm ML-KEM-768 or ML-KEM-1024 is negotiated or used at runtime, not only referenced. Prefer hybrid with X25519 during transition.",
+      "references": ["FIPS 203"]
+    },
+    {
+      "id": "PQC-MLDSA", "title": "ML-DSA (FIPS 204)", "algorithm": "ML-DSA",
+      "quantum": "pqc", "severity": "info", "confidence": "high", "posture": "positive",
+      "ignoreCase": true,
+      "patterns": ["\\bml[-_]?dsa([-_]?(44|65|87))?\\b", "\\bmldsa(44|65|87)\\b"],
+      "description": "ML-DSA is the primary NIST-standardised post-quantum signature scheme.",
+      "recommendation": "Verify the parameter set (ML-DSA-65 or ML-DSA-87 for high assurance) and that signatures are verified in production paths.",
+      "references": ["FIPS 204"]
+    },
+    {
+      "id": "PQC-SLHDSA", "title": "SLH-DSA (FIPS 205)", "algorithm": "SLH-DSA",
+      "quantum": "pqc", "severity": "info", "confidence": "high", "posture": "positive",
+      "ignoreCase": true,
+      "patterns": ["\\bslh[-_]?dsa([-_](sha2|shake)[-_](128|192|256)[sf])?\\b", "\\bsphincs(\\+|plus)?\\b"],
+      "description": "SLH-DSA is the stateless hash-based post-quantum signature standard (formerly SPHINCS+).",
+      "recommendation": "Suitable where conservative hash-based security is preferred; check signature size and performance budgets.",
+      "references": ["FIPS 205"]
+    },
+    {
+      "id": "PQC-OTHER", "title": "Other post-quantum or stateful hash-based scheme", "algorithm": "PQC (other)",
+      "quantum": "pqc", "severity": "info", "confidence": "medium", "posture": "positive",
+      "ignoreCase": false,
+      "patterns": ["\\b(FN-DSA|Falcon-?(512|1024))\\b", "\\bHQC(-128|-192|-256)?\\b", "\\b(XMSS(MT)?|LMS|HSS)_\\w*", "\\bXMSS(MT)?\\b"],
+      "description": "Additional post-quantum schemes: FN-DSA (Falcon, draft FIPS 206), HQC (selected backup KEM), LMS/XMSS (NIST SP 800-208).",
+      "recommendation": "Ensure parameter sets match the published or draft standard and that stateful schemes (LMS/XMSS) manage state safely.",
+      "references": ["NIST SP 800-208", "FIPS 206 (draft)"]
+    },
+    {
+      "id": "PQC-PRESTANDARD", "title": "Pre-standard Kyber / Dilithium naming", "algorithm": "Kyber/Dilithium",
+      "quantum": "pqc", "severity": "low", "confidence": "high", "posture": "neutral",
+      "ignoreCase": false,
+      "patterns": ["\\b[Kk]yber(512|768|1024)?\\b(?![-_]?[Xx]25519)", "\\b[Dd]ilithium[235]?\\b", "\\bCRYSTALS[-_](Kyber|Dilithium)\\b"],
+      "description": "Kyber and Dilithium are the pre-standard round-3 names. The final FIPS 203/204 algorithms are not wire-compatible with them.",
+      "recommendation": "Migrate to ML-KEM (FIPS 203) and ML-DSA (FIPS 204) final implementations.",
+      "references": ["FIPS 203", "FIPS 204"]
+    },
+    {
+      "id": "HYBRID-TLS-GROUP", "title": "Hybrid post-quantum TLS group", "algorithm": "X25519MLKEM768",
+      "quantum": "hybrid", "severity": "info", "confidence": "high", "posture": "positive",
+      "ignoreCase": true,
+      "patterns": ["\\bx25519[-_]?mlkem[-_]?768\\b", "\\bsecp256r1[-_]?mlkem[-_]?768\\b", "\\bsecp384r1[-_]?mlkem[-_]?1024\\b", "\\bmlkem768x25519(-sha256)?\\b", "\\bX25519MLKEM768\\b"],
+      "description": "Hybrid ML-KEM + ECDH group configured. This protects key exchange against harvest-now-decrypt-later while keeping classical security.",
+      "recommendation": "Verify the group is actually negotiated with clients (use a TLS scan) and keep it first in the group preference list.",
+      "references": ["draft-ietf-tls-ecdhe-mlkem", "FIPS 203"]
+    },
+    {
+      "id": "HYBRID-DRAFT", "title": "Deprecated draft hybrid group (X25519Kyber768)", "algorithm": "X25519Kyber768",
+      "quantum": "hybrid", "severity": "low", "confidence": "high", "posture": "neutral",
+      "ignoreCase": true,
+      "patterns": ["\\bx25519[-_]?kyber[-_]?768([-_]?draft00)?\\b", "\\bp256[-_]?kyber[-_]?768\\b"],
+      "description": "Early draft hybrid group using pre-standard Kyber. Major browsers have replaced it with X25519MLKEM768.",
+      "recommendation": "Switch to X25519MLKEM768 (codepoint 0x11EC).",
+      "references": ["draft-ietf-tls-ecdhe-mlkem"]
+    },
+    {
+      "id": "LIB-PQC", "title": "Post-quantum library referenced", "algorithm": "PQC library",
+      "quantum": "pqc", "severity": "info", "confidence": "low", "posture": "neutral",
+      "ignoreCase": false,
+      "patterns": ["\\bliboqs\\b", "\\boqs[-_]?provider\\b", "\\boqsprovider\\b", "\\bliboqs-(python|java|go|rust|cpp)\\b", "\\bimport\\s+oqs\\b", "@noble/post-quantum", "\\bpqcrypto(-\\w+)?\\b", "\\bPQClean\\b", "cloudflare/circl/kem", "\\borg\\.bouncycastle\\.pqc\\b", "\\bmlkem-native\\b", "\\bml-kem\\s*=", "\"ml-kem\"", "\\bfips203\\b", "\\bfips204\\b"],
+      "description": "A post-quantum library is referenced. Presence of a library does not prove the application uses post-quantum algorithms.",
+      "recommendation": "Confirm the library is called on production code paths with the intended parameter sets.",
+      "references": ["Open Quantum Safe"]
+    },
+    {
+      "id": "LIB-CLASSICAL", "title": "Classical crypto library dependency", "algorithm": "Crypto library",
+      "quantum": "protocol", "severity": "info", "confidence": "low", "posture": "neutral",
+      "ignoreCase": false,
+      "patterns": ["\"(node-forge|node-rsa|jsrsasign|elliptic|tweetnacl|crypto-js|jsencrypt)\"\\s*:", "^\\s*(pycryptodome|pycryptodomex|pycrypto|rsa|ecdsa|pynacl|cryptography|paramiko)\\s*([=<>~!]=|$)", "\\b(org\\.bouncycastle|bcprov-jdk)\\b"],
+      "description": "A general-purpose classical crypto library is a dependency. It may provide RSA/ECC primitives used elsewhere.",
+      "recommendation": "Check the library's post-quantum roadmap and track versions that add ML-KEM / ML-DSA.",
+      "references": []
+    }
+  ]
+}
