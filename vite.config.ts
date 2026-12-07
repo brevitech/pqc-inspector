@@ -16,11 +16,11 @@ const apiOrigin = (() => {
 // Strict CSP, injected only into production builds (the dev server needs inline scripts).
 const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' https://gc.zgo.at",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  "img-src 'self' data: https://brevitech.goatcounter.com",
   "font-src 'self'",
-  `connect-src 'self' https://api.github.com https://raw.githubusercontent.com${apiOrigin ? ' ' + apiOrigin : ''}`,
+  `connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://brevitech.goatcounter.com${apiOrigin ? ' ' + apiOrigin : ''}`,
   "worker-src 'self' blob:",
   "frame-src 'self' about:",
   "object-src 'none'",
