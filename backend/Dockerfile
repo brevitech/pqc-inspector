@@ -1,5 +1,5 @@
 # Build context: repository root (needs shared/rules). Debian trixie ships OpenSSL 3.5 (ML-KEM hybrid groups).
-FROM python:3.13-slim-trixie
+FROM python:3.15-slim-trixie
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends openssl ca-certificates \
