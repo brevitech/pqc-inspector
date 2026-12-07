@@ -70,7 +70,7 @@ export default function App() {
       </main>
 
       <footer className="mx-auto max-w-6xl px-4 pb-8 text-xs text-slate-500">
-        Brevitech PQC Inspector v{APP_VERSION} · Ruleset v{ruleset.rulesetVersion} · Apache-2.0 · Source files are never stored or transmitted. Website scans send only the domain.
+        Brevitech PQC Inspector v{APP_VERSION} · Ruleset v{ruleset.rulesetVersion} · Apache-2.0 · Source files are never stored or transmitted. Website scans send only the domain. Anonymous visit counts via GoatCounter (no cookies).
       </footer>
     </div>
   )
