@@ -4,6 +4,15 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import type { Plugin } from 'vite'
 
+// Origin of the optional TLS backend (set VITE_API_URL at build time).
+const apiOrigin = (() => {
+  try {
+    return process.env.VITE_API_URL ? new URL(process.env.VITE_API_URL).origin : ''
+  } catch {
+    return ''
+  }
+})()
+
 // Strict CSP, injected only into production builds (the dev server needs inline scripts).
 const CSP = [
   "default-src 'self'",
@@ -11,7 +20,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
-  "connect-src 'self' https://api.github.com https://raw.githubusercontent.com",
+  `connect-src 'self' https://api.github.com https://raw.githubusercontent.com${apiOrigin ? ' ' + apiOrigin : ''}`,
   "worker-src 'self' blob:",
   "frame-src 'self' about:",
   "object-src 'none'",

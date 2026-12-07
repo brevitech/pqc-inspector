@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "notes": "Checks produced by the TLS backend. Same fields as crypto-rules.json but with no patterns: the backend emits findings with these ids after live handshakes. TLS findings may also use ids from crypto-rules.json (TLS-LEGACY, TLS-12, TLS-13, HYBRID-TLS-GROUP).",
+  "rules": [
+    {
+      "id": "TLS-NO-PQ-KEX", "title": "No post-quantum key exchange", "algorithm": "Classical TLS key exchange",
+      "quantum": "shor", "severity": "high", "confidence": "high", "posture": "negative", "ignoreCase": false, "patterns": [],
+      "description": "The server negotiated a classical key exchange (ECDHE or FFDHE) and did not accept any hybrid post-quantum group. Recorded traffic can be decrypted once a quantum computer exists (harvest now, decrypt later).",
+      "recommendation": "Enable X25519MLKEM768 on TLS 1.3, e.g. OpenSSL 3.5+ (Groups = X25519MLKEM768:X25519), BoringSSL, Go 1.24+, or a CDN with PQ support such as Cloudflare.",
+      "references": ["FIPS 203", "draft-ietf-tls-ecdhe-mlkem"]
+    },
+    {
+      "id": "TLS-PQ-NOT-PREFERRED", "title": "Hybrid PQ group supported but not preferred", "algorithm": "X25519MLKEM768",
+      "quantum": "hybrid", "severity": "low", "confidence": "high", "posture": "neutral", "ignoreCase": false, "patterns": [],
+      "description": "The server accepts a hybrid post-quantum group when it is the only one offered, but picked a classical group when the client offered both.",
+      "recommendation": "Put the hybrid group first in the server's group preference list.",
+      "references": ["draft-ietf-tls-ecdhe-mlkem"]
+    },
+    {
+      "id": "TLS-NO-TLS13", "title": "TLS 1.3 not supported", "algorithm": "TLS 1.3",
+      "quantum": "protocol", "severity": "medium", "confidence": "high", "posture": "negative", "ignoreCase": false, "patterns": [],
+      "description": "The server does not accept TLS 1.3, so hybrid post-quantum key exchange cannot be negotiated.",
+      "recommendation": "Enable TLS 1.3.",
+      "references": ["RFC 8446"]
+    },
+    {
+      "id": "CERT-RSA", "title": "RSA server certificate", "algorithm": "RSA",
+      "quantum": "shor", "severity": "medium", "confidence": "high", "posture": "negative", "ignoreCase": false, "patterns": [],
+      "description": "The server authenticates with an RSA key. A CRQC could forge this identity; the risk is to authentication, not to past traffic.",
+      "recommendation": "Track WebPKI support for ML-DSA certificates and plan certificate agility. Keep RSA at 2048 bits or more until then.",
+      "references": ["FIPS 204"]
+    },
+    {
+      "id": "CERT-ECDSA", "title": "ECDSA / EdDSA server certificate", "algorithm": "ECDSA",
+      "quantum": "shor", "severity": "medium", "confidence": "high", "posture": "negative", "ignoreCase": false, "patterns": [],
+      "description": "The server authenticates with an elliptic-curve key, which is vulnerable to Shor's algorithm. The risk is to authentication, not to past traffic.",
+      "recommendation": "Track WebPKI support for ML-DSA certificates and plan certificate agility.",
+      "references": ["FIPS 204"]
+    },
+    {
+      "id": "CERT-PQC", "title": "Post-quantum server certificate", "algorithm": "ML-DSA / SLH-DSA",
+      "quantum": "pqc", "severity": "info", "confidence": "high", "posture": "positive", "ignoreCase": false, "patterns": [],
+      "description": "The server certificate uses a post-quantum signature algorithm.",
+      "recommendation": "Check client compatibility; most browsers do not yet accept PQ certificates.",
+      "references": ["FIPS 204", "FIPS 205"]
+    },
+    {
+      "id": "CERT-WEAK-KEY", "title": "Weak certificate key", "algorithm": "RSA < 2048",
+      "quantum": "classical-broken", "severity": "high", "confidence": "high", "posture": "negative", "ignoreCase": false, "patterns": [],
+      "description": "The certificate key is below current minimum sizes (RSA < 2048 bits or a curve under 256 bits).",
+      "recommendation": "Reissue the certificate with RSA 3072+ or ECDSA P-256/P-384.",
+      "references": ["NIST SP 800-131A"]
+    },
+    {
+      "id": "CERT-WEAK-SIG", "title": "Weak certificate signature hash", "algorithm": "SHA-1 / MD5",
+      "quantum": "classical-broken", "severity": "high", "confidence": "high", "posture": "negative", "ignoreCase": false, "patterns": [],
+      "description": "The certificate is signed with SHA-1 or MD5, which are collision-broken.",
+      "recommendation": "Reissue with a SHA-256 or stronger signature.",
+      "references": ["NIST SP 800-131A"]
+    },
+    {
+      "id": "CERT-INVALID", "title": "Certificate not trusted or expired", "algorithm": "X.509",
+      "quantum": "classical-broken", "severity": "high", "confidence": "high", "posture": "negative", "ignoreCase": false, "patterns": [],
+      "description": "Certificate verification failed (expired, self-signed, wrong host or untrusted chain).",
+      "recommendation": "Fix the certificate chain and validity. This is unrelated to quantum risk but blocks a trustworthy assessment.",
+      "references": []
+    }
+  ]
+}

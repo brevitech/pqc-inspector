@@ -26,6 +26,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # Set the repository variable PQC_API_URL to the backend URL to enable website scans.
+          VITE_API_URL: ${{ vars.PQC_API_URL }}
       - uses: actions/configure-pages@v6
         with:
           enablement: true

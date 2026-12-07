@@ -8,7 +8,7 @@ import { ruleset } from './lib/rules'
 import { APP_VERSION } from './lib/report'
 
 export default function App() {
-  const { run, cancel, busy, progress, result, error } = useScanner()
+  const { run, runTls, cancel, busy, progress, result, error } = useScanner()
 
   return (
     <div className="min-h-screen">
@@ -20,7 +20,7 @@ export default function App() {
             <h1 className="text-lg font-semibold leading-tight">PQC Inspector</h1>
           </div>
           <span className="ml-auto hidden items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs sm:flex">
-            <Lock size={12} /> Runs in your browser
+            <Lock size={12} /> Code never leaves your browser
           </span>
           <a href="https://github.com/brevitech/pqc-inspector" className="text-brand-100 hover:text-white" aria-label="Source on GitHub" target="_blank" rel="noopener noreferrer">
             <GitBranch size={20} />
@@ -32,7 +32,7 @@ export default function App() {
         <section className="max-w-3xl">
           <h2 className="text-2xl font-bold text-slate-900">Post-quantum cryptography readiness</h2>
           <p className="mt-2 text-slate-600">
-            Find RSA, ECC, Diffie-Hellman and legacy algorithms that a quantum computer would break, and check adoption of NIST ML-KEM (FIPS 203), ML-DSA (FIPS 204) and SLH-DSA (FIPS 205). Read-only, evidence-backed, with transparent rules.
+            Find RSA, ECC, Diffie-Hellman and legacy algorithms that a quantum computer would break, and check adoption of NIST ML-KEM (FIPS 203), ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) in code, repositories and live websites. Read-only, evidence-backed, with transparent rules.
           </p>
         </section>
 
@@ -41,6 +41,7 @@ export default function App() {
           onLocal={(items, includeVendor) => run({ type: 'scan-local', items, includeVendor })}
           onGithub={(target, token, includeVendor) => run({ type: 'scan-github', target, token, includeVendor })}
           onDemo={() => run({ type: 'scan-texts', files: DEMO_FILES, label: 'Demo project' })}
+          onTls={runTls}
         />
 
         {busy && progress && (
@@ -69,7 +70,7 @@ export default function App() {
       </main>
 
       <footer className="mx-auto max-w-6xl px-4 pb-8 text-xs text-slate-500">
-        Brevitech PQC Inspector v{APP_VERSION} · Ruleset v{ruleset.rulesetVersion} · Apache-2.0 · No source files are stored or transmitted.
+        Brevitech PQC Inspector v{APP_VERSION} · Ruleset v{ruleset.rulesetVersion} · Apache-2.0 · Source files are never stored or transmitted. Website scans send only the domain.
       </footer>
     </div>
   )

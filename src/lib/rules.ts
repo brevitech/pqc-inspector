@@ -1,9 +1,13 @@
 import raw from '../../shared/rules/crypto-rules.json'
+import tlsRaw from '../../shared/rules/tls-checks.json'
 import type { RuleDef, RuleSet, Severity, Confidence } from './types'
 
 export const ruleset = raw as RuleSet
 
-export const rulesById: Record<string, RuleDef> = Object.fromEntries(ruleset.rules.map((r) => [r.id, r]))
+// TLS checks have no patterns; they are emitted by the backend after live handshakes.
+export const tlsChecks = tlsRaw.rules as RuleDef[]
+
+export const rulesById: Record<string, RuleDef> = Object.fromEntries([...ruleset.rules, ...tlsChecks].map((r) => [r.id, r]))
 
 export interface CompiledRule {
   rule: RuleDef

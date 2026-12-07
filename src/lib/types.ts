@@ -56,7 +56,9 @@ export interface ScanStats {
 }
 
 export interface ScanResult {
-  source: { kind: 'local' | 'github' | 'demo'; label: string; ref?: string }
+  source: { kind: 'local' | 'github' | 'demo' | 'tls'; label: string; ref?: string }
+  tls?: TlsDetails
+  cached?: boolean
   startedAt: string
   rulesetVersion: string
   findings: Finding[]
@@ -72,4 +74,27 @@ export interface Score {
   penalties: { ruleId: string; points: number; occurrences: number }[]
   bonus: number
   bonusReasons: string[]
+}
+
+export interface TlsDetails {
+  host: string
+  port: number
+  ip: string
+  reachable: boolean
+  negotiated: { protocol: string | null; cipher: string | null; group: string | null } | null
+  protocols: Record<string, boolean>
+  hybridGroups: Record<string, boolean>
+  certificate: {
+    subject?: string
+    issuer?: string
+    notAfter?: string
+    signatureAlgorithm?: string
+    signatureHash?: string | null
+    keyType?: string
+    keySize?: number | null
+    curve?: string
+    error?: string
+  } | null
+  verify: { code: number | null; text: string | null } | null
+  errors: string[]
 }

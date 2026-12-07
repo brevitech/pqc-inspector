@@ -2,7 +2,7 @@ import type { ScanResult, Score, Severity } from './types'
 import { rulesById, ruleset, QUANTUM_LABELS, SEVERITY_ORDER, severityRank } from './rules'
 import { groupByRule, SCORING_EXPLAINER } from './scoring'
 
-export const APP_VERSION = '0.1.0'
+export const APP_VERSION = '0.2.0'
 
 export function summarise(result: ScanResult) {
   const groups = groupByRule(result.findings)
@@ -32,6 +32,7 @@ export function buildJsonReport(result: ScanResult, score: Score) {
     stats: result.stats,
     readiness: { ...score, method: SCORING_EXPLAINER },
     summary: { bySeverity: s.bySeverity, byQuantumClass: s.byClass, inventory: s.inventory },
+    tls: result.tls,
     findings: s.rules.map(({ rule, findings }) => ({
       ruleId: rule.id,
       title: rule.title,
@@ -68,7 +69,7 @@ export function buildHtmlReport(result: ScanResult, score: Score): string {
     .map(({ rule, findings }) => {
       const occ = findings
         .slice(0, MAX_OCC)
-        .map((f) => `<tr><td class="mono">${esc(f.file)}:${f.line}</td><td>${f.confidence}${f.inComment ? ' (comment)' : ''}</td><td class="mono ev">${esc(f.evidence)}</td></tr>`)
+        .map((f) => `<tr><td class="mono">${esc(f.file)}${f.line > 0 ? `:${f.line}` : ''}</td><td>${f.confidence}${f.inComment ? ' (comment)' : ''}</td><td class="mono ev">${esc(f.evidence)}</td></tr>`)
         .join('')
       const more = findings.length > MAX_OCC ? `<p class="muted">${findings.length - MAX_OCC} more occurrences in the JSON report.</p>` : ''
       return `<section class="rule">
@@ -99,9 +100,10 @@ th{background:#f1f5f9}.score{font-size:48px;font-weight:800;color:#0e7490}.rule{
 <p class="muted">Source: ${src} · Scanned ${when} · Tool v${APP_VERSION} · Ruleset v${esc(result.rulesetVersion)}</p>
 <h2>Summary</h2>
 <p><span class="score">${score.score}</span>/100 · Grade <b>${score.grade}</b> · ${esc(score.label)}</p>
-<p>${result.stats.filesScanned} files scanned (${(result.stats.bytesScanned / 1024).toFixed(0)} KB), ${result.stats.filesSkipped} skipped, ${result.findings.length} findings.</p>
+<p>${result.source.kind === 'tls' ? `Live TLS scan, ${result.findings.length} findings.` : `${result.stats.filesScanned} files scanned (${(result.stats.bytesScanned / 1024).toFixed(0)} KB), ${result.stats.filesSkipped} skipped, ${result.findings.length} findings.`}</p>
 <table><tr>${sevCells}</tr></table>
 ${result.warnings.length ? `<ul>${result.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+${result.tls ? tlsSection(result) : ''}
 <h2>Cryptographic inventory</h2>
 <table><thead><tr><th>Algorithm</th><th>Class</th><th>Occurrences</th><th>Files</th></tr></thead><tbody>${inv || '<tr><td colspan="4">No cryptography detected.</td></tr>'}</tbody></table>
 <h2>Findings</h2>
@@ -110,8 +112,23 @@ ${rules || '<p>No findings.</p>'}
 <p>${esc(SCORING_EXPLAINER)}</p>
 ${penalties ? `<ul>${penalties}</ul>` : ''}
 ${score.bonusReasons.length ? `<p>Bonus +${score.bonus}: ${score.bonusReasons.map(esc).join('; ')}.</p>` : ''}
-<p class="muted">Static pattern analysis indicates potential cryptographic exposure; it does not prove exploitability or runtime behaviour. References to a PQC library are not proof of PQC use. Analysis ran entirely in the browser; no source code left the device (GitHub scans fetch files directly from GitHub).</p>
+<p class="muted">Static pattern analysis indicates potential cryptographic exposure; it does not prove exploitability or runtime behaviour. References to a PQC library are not proof of PQC use. ${result.source.kind === 'tls' ? 'Website results come from live TLS handshakes made by the PQC Inspector backend (OpenSSL 3.5).' : 'Analysis ran entirely in the browser; no source code left the device (GitHub scans fetch files directly from GitHub).'}</p>
 </body></html>`
+}
+
+function tlsSection(result: ScanResult): string {
+  const t = result.tls!
+  const n = t.negotiated
+  const c = t.certificate
+  const row = (k: string, v: unknown) => `<tr><th>${esc(k)}</th><td>${esc(v ?? '-')}</td></tr>`
+  return `<h2>TLS details</h2><table>
+${row('Endpoint', `${t.host}:${t.port} (${t.ip})`)}
+${row('Negotiated', n ? `${n.protocol} · ${n.group} · ${n.cipher}` : 'no handshake')}
+${row('Protocols accepted', Object.entries(t.protocols).filter(([, ok]) => ok).map(([v]) => v).join(', ') || 'none')}
+${row('Hybrid PQ groups accepted', Object.entries(t.hybridGroups).filter(([, ok]) => ok).map(([g]) => g).join(', ') || 'none')}
+${row('Certificate', c && !c.error ? `${c.keyType}${c.keySize ? ` ${c.keySize}-bit` : ''}${c.curve ? ` (${c.curve})` : ''}, ${c.signatureAlgorithm}, expires ${c.notAfter?.slice(0, 10)}` : c?.error)}
+${row('Trusted', t.verify?.code === 0 ? 'yes' : t.verify?.text)}
+</table>`
 }
 
 export function download(name: string, content: string, type: string) {

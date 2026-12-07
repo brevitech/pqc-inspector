@@ -24,3 +24,34 @@ jobs:
       - run: npm test
       - run: python -I scripts/validate_rules.py
       - run: npm run build
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  backend-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image (asserts OpenSSL >= 3.5)
+        run: docker build -f backend/Dockerfile -t pqc-backend .
+      - name: Hybrid PQ handshake self-test
+        run: docker run --rm pqc-backend python integration_pq.py
+      - name: API smoke test
+        run: |
+          docker run -d --name api -p 7860:7860 pqc-backend
+          for i in $(seq 1 20); do curl -fsS localhost:7860/health && break; sleep 1; done
+          curl -fsS localhost:7860/health | grep -q '"openssl":"OpenSSL 3\.[5-9]'
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'localhost:7860/api/v1/tls?target=127.0.0.1')" = 400
+          docker rm -f api

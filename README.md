@@ -12,7 +12,17 @@ It finds classical cryptography that a cryptographically relevant quantum comput
 - Findings are classed as Shor-vulnerable, Grover-affected, hash margin, classically broken, quantum-resistant, PQC, hybrid, protocol or key-material exposure.
 - **Readiness score** (0-100, grade A-F) with a transparent, documented formula.
 - **Reports**: JSON, standalone HTML, and PDF via the browser's print dialog.
-- Website / TLS assessment is planned for v0.2 (needs a small backend with OpenSSL 3.5+).
+
+## v0.2: website TLS scan
+
+The **Website TLS** tab calls a small FastAPI backend ([`backend/`](backend/README.md)) that runs live handshakes with OpenSSL 3.5. It reports:
+
+- the negotiated protocol and key-exchange group
+- whether the hybrid PQ groups `X25519MLKEM768`, `SecP256r1MLKEM768` and `SecP384r1MLKEM1024` are accepted
+- which TLS versions (1.0 to 1.3) are enabled
+- the certificate's algorithm, key size and trust status
+
+The backend has an SSRF guard, rate limits, a cache and a concurrency cap. The site works without it; the TLS tab is disabled until `PQC_API_URL` is set. See [backend/README.md](backend/README.md) for the Hugging Face Spaces setup.
 
 ## Rules
 
