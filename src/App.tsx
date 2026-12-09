@@ -18,7 +18,7 @@ export default function App() {
     return () => removeEventListener('hashchange', onHash)
   }, [])
   const views = [
-    { id: 'pqc' as const, label: 'PQC scan', icon: Atom, hash: '#' },
+    { id: 'pqc' as const, label: 'PQC Readiness Report', icon: Atom, hash: '#' },
     { id: 'trust' as const, label: 'GitHub Repo Trust Report', icon: ScanSearch, hash: '#trust' },
   ]
 
