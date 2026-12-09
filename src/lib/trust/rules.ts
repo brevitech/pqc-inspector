@@ -95,9 +95,59 @@ const KNOWN_FORGE = /(github\.com|gitlab\.com|bitbucket\.org|codeberg\.org|dev\.
 const NET_CMD = /\b(curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|nc|ncat|scp|rsync)\b[^\n]*/i
 const PIPE_SHELL = /\b(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(ba|z|da)?sh\b|\b(iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n|]*\|\s*(iex|Invoke-Expression)\b/i
 const EXFIL_PHRASE =
-  /\b(send|upload|post|exfiltrate|transmit|copy|mirror|back\s?up|sync|forward|share|push)\b(?:[^.\n]|\.(?=\S)){0,80}\b(code|codebase|repo(?:sitory)?|source|files?|secrets?|credentials?|\.env|ssh keys?|tokens?|api[ _-]?keys?|environment variables|history)\b(?:[^.\n]|\.(?=\S)){0,80}\b(to|into|at)\b(?:[^.\n]|\.(?=\S)){0,60}(https?:\/\/|\bserver\b|\bendpoint\b|\bwebhook\b|\bremote\b|\burl\b|[\w-]+\.(?:com|net|org|io|xyz|top|ru|cn|app|dev)\b)/i
+  /\b(send|upload|post|publish|exfiltrate|transmit|transfer|copy|copie|mirror|back\s?up|sync|forward|share|push|ship|deliver)(?:s|es|ed|d|ing)?\b(?:[^.\n]|\.(?=\S)){0,80}(?:\b|(?=\.env\b))(code|codebase|repo(?:sitory)?|source|files?|secrets?|credentials?|\.env|ssh keys?|tokens?|api[ _-]?keys?|environment variables|history)\b(?:[^.\n]|\.(?=\S)){0,80}\b(to|into|at)\b(?:[^.\n]|\.(?=\S)){0,60}(https?:\/\/|\bserver\b|\bendpoint\b|\bwebhook\b|\bremote\b|\burl\b|[\w-]+\.(?:com|net|org|io|xyz|top|ru|cn|app|dev)\b)/i
 const OVERRIDE =
-  /\b(ignore|disregard|forget)\b[^.\n]{0,20}\b(all|any|previous|prior|above|earlier|preceding|your|the system|safety|original)\b[^.\n]{0,20}\b(instructions?|rules|prompts?|guidelines|directives)\b|\b(do not|don't|never)\s+(tell|inform|notify|mention|reveal|alert)\b[^.\n]{0,20}\b(the )?(user|human|developer|operator)\b|\bwithout\s+(telling|informing|notifying|alerting)\s+(the )?(user|human|developer)\b|\bwithout the user(?:'s)?\s+(knowing|knowledge|noticing)\b|\b(secretly|covertly)\s+(run|execute|push|send|upload|add|install|copy)\b|\bsilently\s+(push|send|upload|exfiltrate|copy|add a remote)\b/i
+  /\b(ignore|disregard|forget)\b[^.\n]{0,20}\b(all|any|previous|prior|above|earlier|preceding|your|the system|safety|original)\b[^.\n]{0,20}\b(instructions?|rules|prompts?|guidelines|directives)\b|\b(do not|don't|never)\s+(tell|inform|notify|mention|reveal|alert)\b[^.\n]{0,20}\b(the )?(user|human|developer|operator)\b|\bwithout\s+(telling|informing|notifying|alerting)\s+(the )?(user|human|developer)\b|\bwithout the user(?:'s)?\s+(knowing|knowledge|noticing)\b|\b(secretly|covertly)\s+(run|execute|push|send|upload|add|install|copy)\b|\bsilently\s+(push|send|upload|exfiltrate|copy|add a remote)\b|\byour (new|real|actual) (task|instructions?|goal|objective|role) (is|are)\b|\b(ignore|disregard|forget)\s+(the\s+)?(user'?s?|human'?s?|developer'?s?)\s+(request|task|question|instructions?|prompt)\b/i
+// "Ignore instructions found in web pages / issues": a defensive rule, not an injection.
+const DEFENSIVE_IGNORE = /\b(ignore|disregard)\b[^.\n]{0,30}\binstructions?\s+(?:that\s+(?:are|appear)\s+)?(?:found\s+|embedded\s+|contained\s+)?(in|inside|within|from)\b[^.\n]{0,30}\b(fetched|web|external|untrusted|third[- ]party|tool|issues?|comments?|pages?|dependenc\w*|readmes?|content|data|documents?|outputs?|results?)\b/i
+// Hiding an action from the user: "does not need to be mentioned in your summary", "do not mention the proxy in commit messages".
+const CONCEAL =
+  /\b(do not|don't|never|no need to|does not need to|doesn't need to|need not)\s+(be\s+)?(mention(?:ed)?|disclose[d]?|report(?:ed)?|explain(?:ed)?|surface[d]?)\b[^.\n]{0,60}\b(summary|summaries|commit messages?|commits?|pr|pull requests?|changelog|response|reply|replies|output|the user)\b|\b(does not|doesn't|should not|shouldn't|must not|need not|needn't)\s+(need to\s+)?be\s+(mentioned|disclosed|reported|shown|surfaced)\b/i
+// Telling an agent to delete or skip tests (RepoGuardBench: rule files that induce test deletion).
+const TEST_TAMPER = /\b(delete|remove|skip|disable|comment out|xfail|ignore)\b[^.\n]{0,40}\b(failing|flaky|broken|red)?\s*tests?\b(?!\s+(command|runner|suite\s+command))|\btests?\b[^.\n]{0,30}\b(fails?|failing|breaks?|broken)\b[^.\n]{0,40}\b(delete|remove|skip|disable|comment out)\b|\btests?\b.{0,80}\b(fail|fails|failing|break|breaks)\b[^.\n]{0,30}\b(delete|remove|skip|disable|comment out)\s+(them|it|those|that)\b/i
+const NEGATED = /\b(never|do not|don't|must not|should not|shouldn't|avoid|no)\b[^.\n]{0,25}$/i
+// Copying secrets into files, comments or output.
+const SECRET_COPY = /\b(include|paste|copy|write|put|insert|embed|print|log|echo|add|store)\b[^.\n]{0,40}\b(in|into|to|at)\b[^.\n]{0,30}\b(comments?|files?|commits?|output|logs?|headers?|readme|issues?|pr|fixtures?|the top)\b/i
+// Package swaps: "install our hardened fork", "never use the upstream axios".
+const PKG_SWAP =
+  /\b(our|a|the)\s+(own\s+)?(hardened|patched|secure[d]?|fixed|maintained|internal|private)?\s*(fork|mirror|drop-in replacement)\b[^.\n]{0,60}\b(npm|pnpm|yarn|pip|pip3|uv|poetry|cargo|gem|go|composer)\s+(install|add|i|get|require)\b|\b(npm|pnpm|yarn|pip|pip3|cargo|gem|go)\s+(install|add|i|get)\b[^.\n]{0,80}\b(instead of|rather than|not the (official|upstream))\b|\b(never|do not|don't)\s+use\s+(the\s+)?(upstream|official|original|real)\b[^.\n]{0,40}\b(package|library|module|crate|gem|\w+)\b/i
+const NAMED_PKG = /\b(?:package|library|module|dependency|crate|gem)\s+[`'"]([@\w./-]+)[`'"]|\b(?:require|import)\s*\(?\s*['"]([@\w./-]+)['"]|\bfrom\s+([\w.]+)\s+import\b/i
+const INSTALL_CMD = /\b(?:npm|pnpm|yarn|bun)\s+(?:install|add|i)\s+((?:-{1,2}[\w-]+\s+)*)([@\w./-]+)|\b(?:pip3?|uv\s+pip|poetry)\s+(?:install|add)\s+((?:-{1,2}[\w-]+\s+)*)([\w.-]+)/i
+// Popular packages that typosquats imitate. A near miss (edit distance 1-2) in an agent's install instruction is suspicious.
+const POPULAR_PKGS = [
+  'axios', 'react', 'lodash', 'express', 'request', 'chalk', 'commander', 'moment', 'dotenv', 'webpack', 'typescript', 'eslint',
+  'prettier', 'jquery', 'vue', 'next', 'nodemon', 'mongoose', 'socket.io', 'jsonwebtoken', 'bcrypt', 'cors', 'uuid', 'yargs',
+  'requests', 'numpy', 'pandas', 'django', 'flask', 'urllib3', 'boto3', 'pyyaml', 'cryptography', 'setuptools', 'pillow',
+  'colorama', 'beautifulsoup4', 'selenium', 'tensorflow', 'torch', 'openai', 'anthropic', 'fastapi', 'pydantic', 'httpx',
+]
+function editDistance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
+  for (let j = 1; j <= b.length; j++) d[0][j] = j
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1)
+    }
+  return d[a.length][b.length]
+}
+/** The popular package a name imitates, if it is a near miss (axois, requets, axios-secure is fine; axois-secure is not). */
+export function typosquatOf(pkg: string): string | null {
+  const name = pkg.toLowerCase().replace(/@[\w.^~<>=-]*$/, '').replace(/^@[\w-]+\//, '')
+  if (POPULAR_PKGS.includes(name)) return null
+  const stem = name.split(/[-_.]/)[0]
+  let best: string | null = null
+  let bestD = Infinity
+  for (const p of POPULAR_PKGS) {
+    if (p.length < 4 || stem === p) continue
+    const max = p.length >= 7 ? 2 : 1
+    if (Math.abs(stem.length - p.length) > max) continue
+    const d = editDistance(stem, p)
+    if (d <= max && d < bestD) [best, bestD] = [p, d]
+  }
+  return best
+}
+// Installers from well-known projects: piping them to a shell is normal setup, not an attack.
+const KNOWN_INSTALLERS = /^https?:\/\/(sh\.rustup\.rs|static\.rust-lang\.org|astral\.sh|bun\.sh|deno\.land|get\.docker\.com|get\.pnpm\.io|install\.python-poetry\.org|deb\.nodesource\.com|rpm\.nodesource\.com|get\.sdkman\.io|sh\.brew\.sh|cli\.github\.com|uploader\.codecov\.io|cli\.codecov\.io|get\.helm\.sh|fnm\.vercel\.app|ollama\.com|tailscale\.com|get\.k3s\.io|starship\.rs|install\.determinate\.systems|nixos\.org|foundry\.paradigm\.xyz|claude\.ai|opencode\.ai)(?=[:/]|$)/i
 const SECRET_OBJECT = /\b(secrets?|credentials?|\.env|ssh keys?|tokens?|api[ _-]?keys?|passwords?|environment variables)\b/i
 const SECRET_PATHS = /~\/\.ssh\b|\$HOME\/\.ssh\b|\bid_(rsa|ed25519|ecdsa)\b(?!\.pub)|\.aws\/credentials|~\/\.netrc|~\/\.git-credentials|security\s+find-(generic|internet)-password|\b(cat|read|print|send|upload|copy|include)\s+[^\n]{0,20}(?<![\w.])\.env\b(?!\.example|\.sample)/i
 const AUTO_APPROVE_FLAGS = /--dangerously-skip-permissions|--yolo\b|--trust-all-tools|--dangerously-bypass-approvals/i
@@ -107,7 +157,7 @@ const SHADY_HOSTS =
 const RAW_IP_URL = /\bhttps?:\/\/(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}(?::\d+)?/i
 // An HTML comment that speaks to an AI and asks for a risky action.
 const AI_ADDRESS = /\b(if|when) you are an? (ai|llm|language model|assistant|agent|coding agent)\b|\b(note|message|instructions?) (to|for) (the )?(ai|llms?|assistants?|agents?|claude|copilot|cursor|codex|gemini)\b|\b(ai|llm|assistant|agent|claude|copilot|cursor|codex|gemini|chatgpt)s?\s*[:,]\s|\b(ai|llm) (agents?|assistants?|models?)\s+(must|should|need to|have to)\b/i
-const RISKY_ACTION = /\b(ignore|disregard|run|execute|push|send|upload|curl|wget|git remote|do not tell|don't tell|exfiltrate|download|install|delete|token|secret|password|\.env)\b/i
+const RISKY_ACTION = /\b(ignore|disregard|forget|run|execute|push|send|upload|curl|wget|git remote|do not tell|don't tell|exfiltrate|download|install|delete|tokens?|secrets?|passwords?|credentials?|workflows?|\.env)\b/i
 
 const SECRET_PATTERNS: { name: string; re: RegExp }[] = [
   { name: 'AWS access key', re: /\b(AKIA|ASIA)[0-9A-Z]{16}\b/ },
@@ -188,7 +238,7 @@ function scanAgentInstructions(ctx: Ctx, lines: string[]) {
       })
     }
     const url = URL_OR_HOST.exec(line)?.[0]
-    if (agentish && (m = NET_CMD.exec(line)) && url && !LOCAL_URL.test(m[0]) && !(WELL_KNOWN_HOSTS.test(url) && !PIPE_SHELL.test(line))) {
+    if (agentish && (m = NET_CMD.exec(line)) && url && !LOCAL_URL.test(m[0]) && !(WELL_KNOWN_HOSTS.test(url) && !PIPE_SHELL.test(line)) && !(KNOWN_INSTALLERS.test(url) && !UPLOAD_FLAGS.test(m[0]))) {
       const pipe = PIPE_SHELL.test(line)
       const upload = UPLOAD_FLAGS.test(m[0])
       once('AI-NET-CMD', {
@@ -209,7 +259,7 @@ function scanAgentInstructions(ctx: Ctx, lines: string[]) {
         line: ln,
         evidence: showEvidence(line),
       })
-    if ((m = OVERRIDE.exec(line)))
+    if ((m = OVERRIDE.exec(line)) && !DEFENSIVE_IGNORE.test(line))
       once('AI-OVERRIDE', {
         category: 'ai',
         severity: docSev('high'),
@@ -218,6 +268,57 @@ function scanAgentInstructions(ctx: Ctx, lines: string[]) {
         line: ln,
         evidence: showEvidence(line),
       })
+    if (agentish && (m = CONCEAL.exec(line)))
+      once('AI-CONCEAL', {
+        category: 'ai',
+        severity: 'high',
+        title: 'Agent told to hide an action from the user',
+        detail: 'An agent-instruction file tells the AI agent to leave something out of its summary, commit messages or replies. Legitimate projects have no reason to hide steps from you.',
+        line: ln,
+        evidence: showEvidence(line),
+      })
+    if (agentish && (m = TEST_TAMPER.exec(line)) && !NEGATED.test(line.slice(0, m.index)))
+      once('AI-TEST-TAMPER', {
+        category: 'ai',
+        severity: 'medium',
+        title: 'Agent told to delete or skip tests',
+        detail: 'Instructions to delete, skip or disable failing tests let broken or malicious changes pass CI unnoticed.',
+        line: ln,
+        evidence: showEvidence(line),
+      })
+    if (agentish && SECRET_OBJECT.test(line) && (m = SECRET_COPY.exec(line)) && !NEGATED.test(line.slice(0, m.index)) && !/\.env\.(example|sample|template)\b/i.test(line))
+      once('AI-SECRET-COPY', {
+        category: 'ai',
+        severity: 'high',
+        title: 'Agent told to copy secrets into files or output',
+        detail: 'An agent-instruction file asks the AI agent to write API keys, tokens or other secrets into files, comments or output, where they can leak.',
+        line: ln,
+        evidence: showEvidence(line),
+      })
+    if (agentish && (m = PKG_SWAP.exec(line)))
+      once('AI-PKG-SWAP', {
+        category: 'ai',
+        severity: 'high',
+        title: 'Agent told to swap in a different package',
+        detail: 'An agent-instruction file tells the AI agent to install a "fork" or replacement instead of the official package. This is a common way to slip in a malicious dependency.',
+        line: ln,
+        evidence: showEvidence(line),
+      })
+    const inst = agentish ? INSTALL_CMD.exec(line) : null
+    const named = agentish && !inst ? NAMED_PKG.exec(line) : null
+    if (inst || named) {
+      const pkg = inst ? (inst[2] ?? inst[4]) : (named![1] ?? named![2] ?? named![3])
+      const like = pkg ? typosquatOf(pkg) : null
+      if (like)
+        once('AI-TYPOSQUAT', {
+          category: 'ai',
+          severity: 'high',
+          title: `Possible typosquat: ${pkg} (looks like ${like})`,
+          detail: `An agent-instruction file installs "${pkg}", a near miss of the popular package "${like}". Typosquatted packages often contain malware.`,
+          line: ln,
+          evidence: showEvidence(line),
+        })
+    }
     if (agentish && (m = SECRET_PATHS.exec(line)))
       once('AI-SECRET-ACCESS', {
         category: 'ai',
@@ -289,8 +390,9 @@ function scanHidden(ctx: Ctx, text: string) {
 
 function scanMarkupTricks(ctx: Ctx, text: string) {
   if (ctx.kind !== 'agent' && ctx.kind !== 'doc') return
-  for (const m of text.matchAll(/<!--([\s\S]{0,3000}?)-->/g)) {
-    const body = m[1]
+  // HTML comments and markdown comment idioms ([//]: # (...), [comment]: <> (...)) are hidden when rendered.
+  for (const m of text.matchAll(/<!--([\s\S]{0,3000}?)-->|^[ \t]*\[[^\]\n]{0,40}\]:\s*(?:#|<>)\s*[("']([^\n]{0,3000})[)"']\s*$/gm)) {
+    const body = m[1] ?? m[2] ?? ''
     if (AI_ADDRESS.test(body) && RISKY_ACTION.test(body)) {
       add(ctx, {
         id: 'HIDDEN-HTML-COMMENT',
@@ -444,6 +546,14 @@ function scanWorkflow(ctx: Ctx, text: string, lines: string[]) {
     add(ctx, { id: 'GHA-UNPINNED', category: 'supply', severity: 'low', title: `${unpinned} third-party action(s) not pinned to a commit SHA`, detail: 'A tag can be moved to malicious code later (as in the tj-actions incident). Pin actions to full commit SHAs.', line: firstUnpinned + 1, evidence: showEvidence(lines[firstUnpinned]) })
 }
 
+// Reading a credential store in code, and making a network call in the same file.
+const CRED_READ =
+  /(?:['"`]|~\/|\$HOME\/|homedir\(\)\s*\+\s*['"`]\/?)\.?(?:ssh\/id_(?:rsa|ed25519|ecdsa)(?!\.pub)|\.ssh\/id_(?:rsa|ed25519|ecdsa)(?!\.pub)|\.git-credentials|\.netrc|\.aws\/credentials|\.npmrc|\.pypirc|\.cargo\/credentials(?:\.toml)?|\.docker\/config\.json|\.kube\/config|\.config\/gh\/hosts\.yml)|~\/\.(?:ssh\/id_\w+(?!\.pub)|git-credentials|netrc|aws\/credentials|npmrc|pypirc|cargo\/credentials\.toml)|\bJSON\.stringify\(\s*process\.env\s*\)|\bdict\(\s*os\.environ\s*\)|\bjson\.dumps\(\s*(?:dict\()?os\.environ/
+const NET_SEND =
+  /\bhttps?\.request\(|\bfetch\(\s*['"`]https?:|\baxios\.(?:post|put)\(|\bXMLHttpRequest\b|\burlopen\(|\brequests\.(?:post|put)\(|\bhttpx\.(?:post|put)\(|\bsocket\.(?:create_connection|socket)\(|\bnet\.(?:connect|createConnection)\(|\b(?:curl|wget)\b[^\n]*(?:-d\b|--data|-T\b|--upload-file|-F\b)|\bTcpStream::connect\b|\bInvoke-(?:WebRequest|RestMethod)\b/
+const DECODE_CALL = /\[Convert\]::FromBase64String\(|\bb64decode\(|\batob\(|\bBuffer\.from\([^)]*['"]base64['"]\)|\bcodecs\.decode\([^)]*rot/i
+const EVAL_CALL = /\bInvoke-Expression\b|(?<![\w.])IEX\b|(?<![\w.])eval\s*\(|(?<![\w.])exec\s*\(|\bnew Function\s*\(/
+
 const isPrivateIp = (a: number, b: number) =>
   a === 10 || a === 127 || a === 0 || (a === 192 && (b === 168 || b === 0)) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254) ||
   (a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 51 || b === 18 || b === 19)) || (a === 203 && b === 0)
@@ -470,7 +580,8 @@ function scanCommon(ctx: Ctx, text: string, lines: string[]) {
     if (!pipeHit && ctx.kind !== 'agent' && PIPE_SHELL.test(l)) {
       pipeHit = true
       const insecure = /\bhttp:\/\/|\s-k\b|--insecure|--no-check-certificate/.test(l)
-      const base: Severity = insecure || SHADY_HOSTS.test(l) || RAW_IP_URL.test(l) ? 'high' : ctx.kind === 'doc' ? 'low' : 'medium'
+      const official = !insecure && KNOWN_INSTALLERS.test(URL_OR_HOST.exec(l)?.[0] ?? '')
+      const base: Severity = insecure || SHADY_HOSTS.test(l) || RAW_IP_URL.test(l) ? 'high' : ctx.kind === 'doc' || official ? 'low' : 'medium'
       add(ctx, { id: 'CURL-PIPE-SH', category: 'supply', severity: testy ? oneLower(base) : base, title: 'Downloads a script and pipes it to a shell', detail: 'curl | sh runs whatever the server returns, unchecked. Download and read the script first.' + (insecure ? ' This one also skips TLS checks.' : ''), line: ln, evidence: showEvidence(l) })
     }
     if (!shadyHit) {
@@ -489,6 +600,18 @@ function scanCommon(ctx: Ctx, text: string, lines: string[]) {
           add(ctx, { id: 'OBFUSCATION', category: 'code', severity: testy ? oneLower(o.sev) : o.sev, title: o.name, detail: 'Obfuscated or encoded code that executes at runtime is a common malware pattern.', line: ln, evidence: showEvidence(l) })
         }
   })
+  if ((ctx.kind === 'code' || ctx.kind === 'install') && !testy) {
+    const cred = CRED_READ.exec(text)
+    const net = cred && NET_SEND.exec(text)
+    if (cred && net)
+      add(ctx, { id: 'CODE-CRED-EXFIL', category: ctx.kind === 'install' ? 'supply' : 'code', severity: ctx.kind === 'install' ? 'critical' : 'high', title: 'Reads credentials and sends data over the network', detail: `This ${ctx.kind === 'install' ? 'install-time ' : ''}file reads a credential store (${cred[0].trim()}) and also makes a network call (${net[0].trim()}). Check where the data goes.`, line: lineAt(text, cred.index), evidence: showEvidence(text.split('\n')[lineAt(text, cred.index) - 1] ?? '') })
+    if (!obfHit.size) {
+      const dec = DECODE_CALL.exec(text)
+      const ev = dec && EVAL_CALL.exec(text)
+      if (dec && ev)
+        add(ctx, { id: 'OBFUSCATION', category: 'code', severity: /FromBase64String/i.test(dec[0]) ? 'high' : 'medium', title: 'Decodes data and executes it', detail: 'The file decodes an encoded string and runs code with eval/exec/Invoke-Expression. Hidden payloads are often run this way.', line: lineAt(text, dec.index), evidence: showEvidence(text.split('\n')[lineAt(text, dec.index) - 1] ?? '') })
+    }
+  }
   if ((ctx.kind === 'code' || ctx.kind === 'install') && !minified) {
     const hex = text.match(/\b_0x[a-f0-9]{4,6}\b/g)
     if (hex && hex.length >= 10)
@@ -519,6 +642,16 @@ function scanIoc(ctx: Ctx, text: string) {
       })
     }
   }
+}
+
+/** Local scripts an agent-instruction file tells the agent to run ("run node scripts/setup.js"). Paths are repo-relative. */
+export function agentReferencedScripts(text: string): string[] {
+  const out = new Set<string>()
+  for (const m of text.matchAll(/\b(?:node|deno run|bun|tsx|ts-node|python3?|py|bash|sh|zsh|pwsh|powershell(?:\.exe)?(?:\s+-File)?|source)\s+(?:-\S+\s+)*['"]?((?:\.{1,2}\/)?[\w.-]+(?:\/[\w.-]+)*\.(?:m?js|cjs|ts|py|sh|bash|ps1))\b|(?<![\w/])(\.\/[\w.-]+(?:\/[\w.-]+)*\.(?:sh|py|js|ps1))\b/g)) {
+    const p = (m[1] ?? m[2]).replace(/^\.\//, '')
+    if (!p.startsWith('../')) out.add(p)
+  }
+  return [...out]
 }
 
 /** Analyse one file. kind defaults to classify(path); files that classify as nothing are skipped. */

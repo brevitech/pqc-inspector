@@ -4,7 +4,7 @@ import { DEFAULT_SKIP_DIRS, skipReason } from '../filetypes'
 import { looksBinary, scanText } from '../scanner'
 import { computeScore } from '../scoring'
 import type { Finding } from '../types'
-import { analyzeFile, analyzeTree, classify, type TrustFinding } from './rules'
+import { agentReferencedScripts, analyzeFile, analyzeTree, classify, type TrustFinding } from './rules'
 import { collectDeps, isManifest } from './deps'
 import { IOC_SHA256 } from './ioc'
 import { fetchDepsDevProject, fetchOsv, fetchRepoFacts, fetchScorecard, type RepoFacts, type ScorecardData, type SourceResult, type VulnHit } from './sources'
@@ -120,9 +120,12 @@ export async function runTrustReport(target: RepoRef, opts: { token?: string; si
   const findings: TrustFinding[] = analyzeTree(blobs.map((b) => b.path))
   const pqcFindings: Finding[] = []
   const hashes = new Map(IOC_SHA256.map((h) => [h.sha256, h]))
+  // Scripts that agent files tell the agent to run are checked as strictly as install scripts.
+  const agentRun = new Set(fetched.filter((f) => classify(f.path) === 'agent').flatMap((f) => agentReferencedScripts(f.text)))
   for (let i = 0; i < fetched.length; i++) {
     const f = fetched[i]
-    findings.push(...analyzeFile(f))
+    const kind = agentRun.has(f.path) && classify(f.path) !== 'agent' ? 'install' : classify(f.path)
+    findings.push(...analyzeFile(f, kind))
     const ioc = hashes.get(f.sha256)
     if (ioc)
       findings.push({
