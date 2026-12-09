@@ -18,8 +18,8 @@ export default function App() {
     return () => removeEventListener('hashchange', onHash)
   }, [])
   const views = [
-    { id: 'pqc' as const, label: 'PQC scan', icon: Atom, hash: '#' },
-    { id: 'trust' as const, label: 'Repo trust report', icon: ScanSearch, hash: '#trust' },
+    { id: 'pqc' as const, label: 'PQC Readiness Report', icon: Atom, hash: '#' },
+    { id: 'trust' as const, label: 'GitHub Repo Trust Report', icon: ScanSearch, hash: '#trust' },
   ]
 
   return (
@@ -58,7 +58,8 @@ export default function App() {
       {view === 'trust' ? (
         <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
           <section className="max-w-3xl">
-            <h2 className="text-2xl font-bold text-slate-900">Is this repo safe to install?</h2>
+            <h2 className="text-2xl font-bold text-slate-900">GitHub Repo Trust Report</h2>
+            <p className="mt-1 text-lg text-slate-700">Is this repo safe to install?</p>
             <p className="mt-2 text-slate-600">
               Paste a GitHub link someone sent you. You get a 0-100 credibility score and a red, amber or green verdict from GitHub trust signals, OpenSSF Scorecard, OSV.dev and deps.dev, plus local checks for attacks on AI coding agents (instructions in AGENTS.md, CLAUDE.md, index.md and MCP configs, hidden Unicode, HTML-comment prompt injection), install-time traps, risky CI workflows, leaked secrets, obfuscated code and known indicators of compromise.
             </p>
