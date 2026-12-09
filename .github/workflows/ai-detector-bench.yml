@@ -2,9 +2,6 @@ name: AI detector benchmark
 
 # Research only: measures small in-browser-sized detectors on bench/ai-detector/samples.json.
 on:
-  push:
-    branches: ['claude/**']
-    paths: ['bench/ai-detector/**', '.github/workflows/ai-detector-bench.yml']
   workflow_dispatch:
 
 permissions:
