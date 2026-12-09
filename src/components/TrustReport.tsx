@@ -165,6 +165,18 @@ function TrustResults({ report }: { report: Report }) {
             <p className="text-xs text-slate-500">credibility score</p>
           </div>
         </div>
+        {report.vulns && (
+          <p className="mt-3 text-sm text-slate-700">
+            <strong>Dependencies:</strong>{' '}
+            {uniqueVulns.length === 0
+              ? `no known vulnerabilities in ${report.stats.depsChecked} checked.`
+              : (['critical', 'high', 'medium', 'unknown', 'low'] as const)
+                  .map((sv) => [sv, uniqueVulns.filter((v) => v.severity === sv).length] as const)
+                  .filter(([, n]) => n > 0)
+                  .map(([sv, n]) => `${n} ${sv === 'medium' ? 'moderate' : sv === 'unknown' ? 'unrated' : sv}`)
+                  .join(', ') + ` known vulnerabilit${uniqueVulns.length === 1 ? 'y' : 'ies'} (OSV.dev) in ${report.stats.depsChecked} dependencies.`}
+          </p>
+        )}
         {(score.criticals > 0 || score.highs > 0) && (
           <p className="mt-3 text-sm text-slate-700">
             {score.criticals > 0 && <strong className="text-red-700">{score.criticals} critical </strong>}

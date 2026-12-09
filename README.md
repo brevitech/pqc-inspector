@@ -31,7 +31,7 @@ Paste a GitHub repo someone asked you to install and get a 0-100 credibility sco
 - **Sources:** GitHub REST API (repo and owner age, stars, contributors, commits, releases), OpenSSF Scorecard API (deps.dev as fallback), OSV.dev (pinned deps from package-lock.json, package.json, requirements*.txt, go.mod, Cargo.lock; `MAL-` advisories are critical), and the PQC rules.
 - **Local rules** (`src/lib/trust/rules.ts`): agent-instruction files (AGENTS.md, CLAUDE.md, index.md, .cursorrules, copilot-instructions.md, `.claude/`, `.cursor/`, MCP configs) that add git remotes, push elsewhere, run curl/wget, ask to send code or secrets out, or try to override instructions; hidden Unicode (tag smuggling, bidi, zero-width), HTML-comment and base64 prompt injection; npm lifecycle scripts, setup.py, curl | sh, VS Code folderOpen tasks; `pull_request_target`, workflow expression injection, unpinned actions; secrets, obfuscation, paste/tunnel endpoints, committed binaries.
 - **IOCs** (`src/lib/trust/ioc.ts`): seeded from Unit 42's 2026-12-05 report on index.md files targeting AI agents (`gitcopies[.]com`, one SHA-256).
-- **Score:** weighted categories (AI-agent 20, trust 20, supply chain 15, vulnerabilities 15, practices 15, code 10, PQC 5). Any critical finding forces red and caps the score at 35.
+- **Score:** weighted categories (AI-agent 20, trust 20, supply chain 15, vulnerabilities 15, practices 15, code 10, PQC 5). Caps make only a clean repo score high: critical finding or critical vuln = red (max 35); a category at 0 = red (max 39); any high = max 49; any medium or unrated vuln = max 69; any low = max 89. Missing Scorecard counts as 50.
 
 ## Rules
 
