@@ -24,7 +24,7 @@ The **Website TLS** tab calls a small FastAPI backend ([`backend/`](backend/READ
 
 The backend has an SSRF guard, rate limits, a cache and a concurrency cap. The site works without it; the TLS tab is disabled until `PQC_API_URL` is set. See [backend/README.md](backend/README.md) for hosting setup (Render free tier by default).
 
-## Repo trust report (`#trust`)
+## GitHub Repo Trust Report (`#trust`)
 
 Paste a GitHub repo someone asked you to install and get a 0-100 credibility score with a red / amber / green verdict. Runs in the browser.
 

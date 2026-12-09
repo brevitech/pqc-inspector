@@ -143,7 +143,7 @@ function TrustResults({ report }: { report: Report }) {
   const exportJson = () =>
     download(
       `trust-report-${report.target.owner}-${report.target.repo}.json`,
-      JSON.stringify({ tool: { name: 'Brevitech PQC Inspector: repo trust report', version: APP_VERSION }, method: TRUST_EXPLAINER, ...report }, null, 2),
+      JSON.stringify({ tool: { name: 'Brevitech PQC Inspector: GitHub Repo Trust Report', version: APP_VERSION }, method: TRUST_EXPLAINER, ...report }, null, 2),
       'application/json',
     )
 
