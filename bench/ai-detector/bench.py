@@ -7,17 +7,17 @@ which = sys.argv[1]
 
 def save(name, rows, meta):
     (HERE / "out").mkdir(exist_ok=True)
-    json.dump({"name": name, "meta": meta, "rows": rows}, open(HERE / "out" / f"results_{name}.json", "w"), indent=1)
+    doc = {"name": name, "meta": meta, "rows": rows}
+    json.dump(doc, open(HERE / "out" / f"results_{name}.json", "w"), indent=1)
+    print("RESULT_JSON " + json.dumps(doc), flush=True)
 
 if which == "classifiers":
     from transformers import AutoTokenizer, AutoModelForSequenceClassification
     import torch
     MODELS = [
         "protectai/deberta-v3-base-prompt-injection-v2",
-        "protectai/deberta-v3-small-prompt-injection-v2",
         "hipocap/Llama-Prompt-Guard-2-22M",
         "project-free-llama/Llama-Prompt-Guard-2-86M",
-        "leolee99/PIGuard",
         "testsavantai/prompt-injection-defender-base-v0",
     ]
     for mid in MODELS:
