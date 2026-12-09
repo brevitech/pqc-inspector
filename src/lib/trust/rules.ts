@@ -172,7 +172,7 @@ function scanAgentInstructions(ctx: Ctx, lines: string[]) {
           evidence: showEvidence(m[0]),
         })
     }
-    const toAdded = (s: string) => [...addedRemotes].some((r) => new RegExp(`\\bpush\\s+(?:-\\S+\\s+)*${r.replace(/[.]/g, '\\.')}\\b`).test(s))
+    const toAdded = (s: string) => [...addedRemotes].some((r) => new RegExp(`\\bpush\\s+(?:-\\S+\\s+)*${r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(s))
     if ((m = GIT_PUSH.exec(line)) && (GIT_PUSH_RISKY.test(m[0]) || toAdded(m[0]))) {
       // A push to a URL on a well-known forge is often a normal fork workflow; anything else is how code gets copied out.
       const forgeOnly = KNOWN_FORGE.test(m[0]) && !/--mirror|--all\b/.test(m[0]) && !toAdded(m[0])
