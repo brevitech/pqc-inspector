@@ -20,7 +20,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https://brevitech.goatcounter.com",
   "font-src 'self'",
-  `connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://brevitech.goatcounter.com${apiOrigin ? ' ' + apiOrigin : ''}`,
+  `connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://api.securityscorecards.dev https://api.deps.dev https://api.osv.dev https://brevitech.goatcounter.com${apiOrigin ? ' ' + apiOrigin : ''}`,
   "worker-src 'self' blob:",
   "frame-src 'self' about:",
   "object-src 'none'",

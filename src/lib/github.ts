@@ -30,10 +30,10 @@ export function parseRepoInput(input: string): RepoRef | null {
 
 const API = 'https://api.github.com'
 
-async function gh(path: string, token?: string, accept = 'application/vnd.github+json'): Promise<Response> {
+export async function gh(path: string, token?: string, accept = 'application/vnd.github+json', signal?: AbortSignal): Promise<Response> {
   const headers: Record<string, string> = { Accept: accept, 'X-GitHub-Api-Version': '2022-11-28' }
   if (token) headers.Authorization = `Bearer ${token}`
-  const res = await fetch(API + path, { headers })
+  const res = await fetch(API + path, { headers, signal })
   if (!res.ok) {
     if ((res.status === 403 || res.status === 429) && res.headers.get('x-ratelimit-remaining') === '0') {
       const reset = Number(res.headers.get('x-ratelimit-reset')) * 1000
@@ -47,7 +47,7 @@ async function gh(path: string, token?: string, accept = 'application/vnd.github
   return res
 }
 
-const encPath = (p: string) => p.split('/').map(encodeURIComponent).join('/')
+export const encPath = (p: string) => p.split('/').map(encodeURIComponent).join('/')
 
 export interface GithubFetchResult {
   files: SourceFile[]
