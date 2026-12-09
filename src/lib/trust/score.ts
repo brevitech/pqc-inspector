@@ -20,7 +20,8 @@ export const TRUST_EXPLAINER =
   'Each category scores 0-100. Findings deduct critical 60, high 25, medium 10, low 3 points, scaled by (1 + 0.25 x log2(occurrences)) per rule. ' +
   'Trust signals start at 50 and move with repo and owner age, stars, contributors, commits, activity and licence. Security practices is the Scorecard score x 10. ' +
   'Vulnerabilities deducts per advisory (critical 25, high 12, moderate 6, low 2). The overall score is the weighted average of the categories that have data. ' +
-  'Any critical finding makes the verdict red and caps the score at 35.'
+  'Missing Scorecard data counts as unknown (50), not as a pass. Then caps apply, so only a clean repo scores high: any critical finding or critical vulnerability caps the score at 35 and makes the verdict red; ' +
+  'a category at 0 caps it at 39 (red); any high caps it at 49, any medium (or vulnerability of unknown severity) at 69, any low at 89. Green needs a score of 75+ with no medium or worse.'
 
 const DAY = 86_400_000
 
@@ -124,6 +125,8 @@ export interface TrustScore {
   categories: CategoryScore[]
   criticals: number
   highs: number
+  mediums: number
+  lows: number
 }
 
 export function computeTrustScore(input: {
@@ -139,22 +142,24 @@ export function computeTrustScore(input: {
     if (base === null) return fs.length ? findingsScore(fs) : null
     return Math.max(0, Math.round(base - (100 - findingsScore(fs))))
   }
+  const nonVuln = (c: TrustCategory) => by(c).filter((f) => f.id !== 'OSV-VULN')
   const categories: CategoryScore[] = [
     { category: 'ai', score: combine(100, 'ai'), findings: by('ai').length },
     { category: 'trust', score: combine(input.trustBase, 'trust'), findings: by('trust').length },
     { category: 'supply', score: combine(100, 'supply'), findings: by('supply').length },
     {
       category: 'vulns',
-      score: combine(input.vulns ? vulnScore(input.vulns) : null, 'vulns'),
-      findings: (input.vulns?.length ?? 0) + by('vulns').length,
+      // Advisories already deduct per vuln here; the summary OSV-VULN findings only drive the caps.
+      score: input.vulns ? Math.max(0, Math.round(vulnScore(input.vulns) - (100 - findingsScore(nonVuln('vulns'))))) : nonVuln('vulns').length ? findingsScore(nonVuln('vulns')) : null,
+      findings: new Set((input.vulns ?? []).map((v) => v.id)).size + nonVuln('vulns').length,
       note: input.vulns ? undefined : 'No dependency data',
     },
     { category: 'code', score: combine(100, 'code'), findings: by('code').length },
     {
       category: 'practices',
-      score: input.scorecard ? Math.round(input.scorecard.score * 10) : null,
+      score: input.scorecard ? Math.round(input.scorecard.score * 10) : 50,
       findings: 0,
-      note: input.scorecard ? `Scorecard ${input.scorecard.score.toFixed(1)} / 10` : 'No Scorecard data',
+      note: input.scorecard ? `Scorecard ${input.scorecard.score.toFixed(1)} / 10` : 'No Scorecard data (counted as 50, unknown)',
     },
     { category: 'pqc', score: input.pqcScore, findings: by('pqc').length },
   ]
@@ -166,19 +171,28 @@ export function computeTrustScore(input: {
     weight += CATEGORY_INFO[c.category].weight
   }
   let score = weight ? Math.round(total / weight) : 0
-  const criticals = input.findings.filter((f) => f.severity === 'critical').length
-  const highs = input.findings.filter((f) => f.severity === 'high').length
-  if (criticals) score = Math.min(score, 35)
-  const verdict: Verdict = criticals || score < 50 ? 'red' : highs || score < 75 ? 'amber' : 'green'
+  const count = (sev: Severity) => input.findings.filter((f) => f.severity === sev).length
+  const criticals = count('critical')
+  const highs = count('high')
+  const mediums = count('medium')
+  const lows = count('low')
+  const cap = criticals ? 35 : highs ? 49 : mediums ? 69 : lows ? 89 : 100
+  // A category wiped out entirely (for example hundreds of vulnerable dependencies) means high risk overall.
+  const zeroed = categories.filter((c) => c.score === 0 && c.category !== 'pqc')
+  score = Math.min(score, zeroed.length ? 39 : 100)
+  score = Math.min(score, cap)
+  const verdict: Verdict = criticals || score < 40 ? 'red' : highs || mediums || score < 75 ? 'amber' : 'green'
   const verdictLabel =
     verdict === 'red'
       ? criticals
         ? 'Critical finding: do not install until it is reviewed'
         : 'High risk: review carefully before installing'
       : verdict === 'amber'
-        ? 'Review the flagged items before installing'
-        : input.findings.some((f) => f.severity === 'medium')
-          ? 'No red flags found. Skim the lower-risk items below'
-          : 'No red flags found'
-  return { score, verdict, verdictLabel, categories, criticals, highs }
+        ? highs
+          ? 'High-severity issues: fix or accept them before installing'
+          : 'Issues found: review them before installing'
+        : lows
+          ? 'No red flags. Only minor items below'
+          : 'Clean: no findings'
+  return { score, verdict, verdictLabel, categories, criticals, highs, mediums, lows }
 }

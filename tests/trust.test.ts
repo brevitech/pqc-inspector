@@ -206,6 +206,27 @@ describe('scoring', () => {
     expect(s.score).toBeLessThanOrEqual(35)
     const clean = computeTrustScore({ findings: [], trustBase: 90, scorecard: { score: 8, date: '', via: 'deps.dev', checks: [] }, vulns: [], pqcScore: 100 })
     expect(clean.verdict).toBe('green')
+    expect(clean.score).toBeGreaterThanOrEqual(90)
+  })
+  it('caps the score on any finding so only clean repos score high', () => {
+    const base = { trustBase: 100, scorecard: { score: 10, date: '', via: 'deps.dev' as const, checks: [] }, vulns: [], pqcScore: 100 }
+    const f = (severity: 'high' | 'medium' | 'low') => [{ id: 'OSV-VULN', category: 'vulns' as const, severity, title: '', detail: '' }]
+    const low = computeTrustScore({ ...base, findings: f('low') })
+    expect(low.score).toBeLessThanOrEqual(89)
+    expect(low.verdict).toBe('green')
+    const med = computeTrustScore({ ...base, findings: f('medium') })
+    expect(med.score).toBeLessThanOrEqual(69)
+    expect(med.verdict).toBe('amber')
+    const high = computeTrustScore({ ...base, findings: f('high') })
+    expect(high.score).toBeLessThanOrEqual(49)
+    expect(high.verdict).toBe('amber')
+    const many = computeTrustScore({ ...base, vulns: Array.from({ length: 20 }, (_, i) => ({ id: `GHSA-${i}`, severity: 'high' as const, malicious: false, dep: { ecosystem: 'npm' as const, name: 'x', version: '1', file: 'package.json' } })), findings: f('high') })
+    expect(many.verdict).toBe('red')
+  })
+  it('counts missing Scorecard data as unknown, not neutral', () => {
+    const s = computeTrustScore({ findings: [], trustBase: 100, scorecard: null, vulns: [], pqcScore: 100 })
+    expect(s.categories.find((c) => c.category === 'practices')!.score).toBe(50)
+    expect(s.score).toBeLessThan(95)
   })
 })
 

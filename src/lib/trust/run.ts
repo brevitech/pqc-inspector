@@ -156,6 +156,36 @@ export async function runTrustReport(target: RepoRef, opts: { token?: string; si
         file: v.dep.file,
       })
 
+  // One finding per severity level, so every known vulnerability affects the verdict and caps.
+  if (vulns?.length) {
+    const byId = new Map<string, VulnHit & { pkgs: string[] }>()
+    for (const v of vulns) {
+      if (v.malicious) continue
+      const e = byId.get(v.id)
+      if (e) e.pkgs.push(`${v.dep.name}@${v.dep.version}`)
+      else byId.set(v.id, { ...v, pkgs: [`${v.dep.name}@${v.dep.version}`] })
+    }
+    const levels: [VulnHit['severity'], TrustFinding['severity'], string][] = [
+      ['critical', 'critical', 'critical'],
+      ['high', 'high', 'high-severity'],
+      ['medium', 'medium', 'moderate'],
+      ['unknown', 'medium', 'unrated'],
+      ['low', 'low', 'low-severity'],
+    ]
+    for (const [vs, fs, word] of levels) {
+      const list = [...byId.values()].filter((v) => v.severity === vs)
+      if (!list.length) continue
+      findings.push({
+        id: 'OSV-VULN',
+        category: 'vulns',
+        severity: fs,
+        title: `${list.length} ${word} known vulnerabilit${list.length === 1 ? 'y' : 'ies'} in dependencies`,
+        detail: 'From OSV.dev. Upgrade the affected packages. Examples: ' + list.slice(0, 5).map((v) => `${v.id} (${v.pkgs[0]})`).join(', ') + (list.length > 5 ? ', ...' : '') + '.',
+        file: list[0].dep.file,
+      })
+    }
+  }
+
   // One summary line for unpinned actions instead of one per workflow.
   const unpinned = findings.filter((f) => f.id === 'GHA-UNPINNED')
   if (unpinned.length > 1) {

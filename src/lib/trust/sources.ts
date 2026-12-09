@@ -181,19 +181,22 @@ export async function fetchOsv(deps: Dep[], signal?: AbortSignal): Promise<Sourc
     j.results.forEach((r, i) => {
       for (const v of r.vulns ?? []) hits.push({ id: v.id, dep: deps[i], severity: 'unknown', malicious: v.id.startsWith('MAL-') })
     })
-    // Look up details (severity, summary) for up to 30 distinct advisories.
-    const ids = [...new Set(hits.map((h) => h.id))].slice(0, 30)
+    // Look up details (severity, summary) for up to 300 distinct advisories, 10 at a time.
+    const ids = [...new Set(hits.map((h) => h.id))].slice(0, 300)
     const details = new Map<string, { severity: VulnHit['severity']; summary?: string }>()
-    await Promise.all(
-      ids.map(async (id) => {
+    let next = 0
+    const worker = async () => {
+      while (next < ids.length) {
+        const id = ids[next++]
         try {
           const d = await (await fetch(`${OSV}/vulns/${encodeURIComponent(id)}`, { signal })).json()
           details.set(id, { severity: osvSeverity(d), summary: d.summary })
         } catch (e) {
           if ((e as Error).name === 'AbortError') throw e
         }
-      }),
-    )
+      }
+    }
+    await Promise.all(Array.from({ length: 10 }, worker))
     for (const h of hits) Object.assign(h, details.get(h.id) ?? {})
     for (const h of hits) if (h.malicious) h.severity = 'critical'
     return { status: 'ok', data: hits, note: `${deps.length} dependencies checked` }
