@@ -24,6 +24,15 @@ The **Website TLS** tab calls a small FastAPI backend ([`backend/`](backend/READ
 
 The backend has an SSRF guard, rate limits, a cache and a concurrency cap. The site works without it; the TLS tab is disabled until `PQC_API_URL` is set. See [backend/README.md](backend/README.md) for hosting setup (Render free tier by default).
 
+## Repo trust report (`#trust`)
+
+Paste a GitHub repo someone asked you to install and get a 0-100 credibility score with a red / amber / green verdict. Runs in the browser.
+
+- **Sources:** GitHub REST API (repo and owner age, stars, contributors, commits, releases), OpenSSF Scorecard API (deps.dev as fallback), OSV.dev (pinned deps from package-lock.json, package.json, requirements*.txt, go.mod, Cargo.lock; `MAL-` advisories are critical), and the PQC rules.
+- **Local rules** (`src/lib/trust/rules.ts`): agent-instruction files (AGENTS.md, CLAUDE.md, index.md, .cursorrules, copilot-instructions.md, `.claude/`, `.cursor/`, MCP configs) that add git remotes, push elsewhere, run curl/wget, ask to send code or secrets out, or try to override instructions; hidden Unicode (tag smuggling, bidi, zero-width), HTML-comment and base64 prompt injection; npm lifecycle scripts, setup.py, curl | sh, VS Code folderOpen tasks; `pull_request_target`, workflow expression injection, unpinned actions; secrets, obfuscation, paste/tunnel endpoints, committed binaries.
+- **IOCs** (`src/lib/trust/ioc.ts`): seeded from Unit 42's 2026-12-05 report on index.md files targeting AI agents (`gitcopies[.]com`, one SHA-256).
+- **Score:** weighted categories (AI-agent 20, trust 20, supply chain 15, vulnerabilities 15, practices 15, code 10, PQC 5). Any critical finding forces red and caps the score at 35.
+
 ## Rules
 
 Detection rules live in [`shared/rules/crypto-rules.json`](shared/rules/crypto-rules.json) and are written in the common subset of JavaScript and Python regex syntax, so the v0.2 Python backend can reuse them unchanged. [`shared/rules/test-vectors.json`](shared/rules/test-vectors.json) is run by both the JS tests and `scripts/validate_rules.py` in CI to keep the two engines in step.

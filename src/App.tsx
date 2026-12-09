@@ -1,5 +1,7 @@
-import { ShieldCheck, Lock, GitBranch, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ShieldCheck, Lock, GitBranch, X, Atom, ScanSearch } from 'lucide-react'
 import { InputPanel } from './components/InputPanel'
+import { TrustPanel } from './components/TrustReport'
 import { Results } from './components/Results'
 import { Button, Card } from './components/ui'
 import { useScanner } from './lib/useScanner'
@@ -9,6 +11,16 @@ import { APP_VERSION } from './lib/report'
 
 export default function App() {
   const { run, runTls, cancel, busy, progress, result, error } = useScanner()
+  const [view, setView] = useState<'pqc' | 'trust'>(() => (location.hash === '#trust' ? 'trust' : 'pqc'))
+  useEffect(() => {
+    const onHash = () => setView(location.hash === '#trust' ? 'trust' : 'pqc')
+    addEventListener('hashchange', onHash)
+    return () => removeEventListener('hashchange', onHash)
+  }, [])
+  const views = [
+    { id: 'pqc' as const, label: 'PQC scan', icon: Atom, hash: '#' },
+    { id: 'trust' as const, label: 'Repo trust report', icon: ScanSearch, hash: '#trust' },
+  ]
 
   return (
     <div className="min-h-screen">
@@ -28,6 +40,32 @@ export default function App() {
         </div>
       </header>
 
+      <nav className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl gap-1 px-4">
+          {views.map(({ id, label, icon: Icon, hash }) => (
+            <a
+              key={id}
+              href={hash}
+              aria-current={view === id ? 'page' : undefined}
+              className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-medium ${view === id ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+            >
+              <Icon size={16} /> {label}
+            </a>
+          ))}
+        </div>
+      </nav>
+
+      {view === 'trust' ? (
+        <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
+          <section className="max-w-3xl">
+            <h2 className="text-2xl font-bold text-slate-900">Is this repo safe to install?</h2>
+            <p className="mt-2 text-slate-600">
+              Paste a GitHub link someone sent you. You get a 0-100 credibility score and a red, amber or green verdict from GitHub trust signals, OpenSSF Scorecard, OSV.dev and deps.dev, plus local checks for attacks on AI coding agents (instructions in AGENTS.md, CLAUDE.md, index.md and MCP configs, hidden Unicode, HTML-comment prompt injection), install-time traps, risky CI workflows, leaked secrets, obfuscated code and known indicators of compromise.
+            </p>
+          </section>
+          <TrustPanel />
+        </main>
+      ) : (
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
         <section className="max-w-3xl">
           <h2 className="text-2xl font-bold text-slate-900">Post-quantum cryptography readiness</h2>
@@ -68,6 +106,7 @@ export default function App() {
 
         {result && !busy && <Results key={result.startedAt} result={result} />}
       </main>
+      )}
 
       <footer className="mx-auto max-w-6xl px-4 pb-8 text-xs text-slate-500">
         Brevitech PQC Inspector v{APP_VERSION} · Ruleset v{ruleset.rulesetVersion} · Apache-2.0 · Source files are never stored or transmitted. Website scans send only the domain. Anonymous visit counts via GoatCounter (no cookies).
