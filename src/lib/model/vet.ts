@@ -236,7 +236,8 @@ export async function vetHubModel(ref: ModelRef, opts: { allGguf?: boolean; sign
   // Hugging Face's own scan results.
   if (!info.scan) incomplete.push('Hugging Face did not report scan results for this model.')
   else {
-    if (!info.scan.done) incomplete.push('Hugging Face has not finished scanning this model.')
+    // Often unfinished for good on GGUF repos. It matters most for pickles, which only that scan looks inside.
+    if (!info.scan.done) (info.files.some((f) => PICKLE_EXT.test(f.path)) ? incomplete : notes).push('Hugging Face has not finished its own malware scan of this model.')
     for (const i of info.scan.issues)
       findings.push({ id: 'FMT-HUB-SCAN', area: 'format', severity: SCAN_LEVEL[i.level] ?? 'medium', title: `Hugging Face marks this file as ${i.level}`, detail: 'From the malware and pickle scans Hugging Face runs on every upload.', file: i.path })
   }

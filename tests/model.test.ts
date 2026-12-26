@@ -229,6 +229,12 @@ describe('network reads', () => {
     stubHub({ 'pytorch_model.bin': enc.encode('PK\x03\x04') }, {})
     expect((await vetHubModel({ id: 'me/m' })).findings).toMatchObject([{ id: 'FMT-PICKLE', severity: 'high' }])
 
+    stubHub({ 'm.gguf': gguf(), 'x.pt': enc.encode('PK\x03\x04') }, { cardData: { base_model: 'me/o' }, securityRepoStatus: { scansDone: false, filesWithIssues: [] } })
+    expect((await vetHubModel({ id: 'me/m' })).verdict).toBe('amber')
+
+    stubHub({ 'm.gguf': gguf() }, { cardData: { base_model: 'me/o' }, securityRepoStatus: { scansDone: false, filesWithIssues: [] } })
+    expect((await vetHubModel({ id: 'me/m' })).verdict).toBe('green')
+
     stubHub({ 'm.gguf': enc.encode('garbage, not a model') }, { cardData: { base_model: 'me/o' } })
     expect((await vetHubModel({ id: 'me/m' })).verdict).toBe('amber')
 
