@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
-import { AlertOctagon, AlertTriangle, CheckCircle2, ExternalLink, FileJson, Search, ShieldQuestion, X } from 'lucide-react'
-import { Button, Card, SevPill } from './ui'
+import { AlertOctagon, AlertTriangle, CheckCircle2, ExternalLink, FileJson, Search, ShieldQuestion } from 'lucide-react'
+import { Button, Card, ProgressCard, SevPill } from './ui'
 import { parseRepoInput } from '../lib/github'
 import { runTrustReport, type TrustReport as Report } from '../lib/trust/run'
 import { CATEGORY_INFO, TRUST_EXPLAINER, type Verdict } from '../lib/trust/score'
@@ -8,7 +8,7 @@ import type { TrustCategory } from '../lib/trust/rules'
 import { download } from '../lib/report'
 import { APP_VERSION } from '../lib/report'
 
-const VERDICT_STYLE: Record<Verdict, { box: string; text: string; icon: typeof CheckCircle2; word: string }> = {
+export const VERDICT_STYLE: Record<Verdict, { box: string; text: string; icon: typeof CheckCircle2; word: string }> = {
   red: { box: 'border-red-300 bg-red-50', text: 'text-red-700', icon: AlertOctagon, word: 'Red' },
   amber: { box: 'border-amber-300 bg-amber-50', text: 'text-amber-700', icon: AlertTriangle, word: 'Amber' },
   green: { box: 'border-emerald-300 bg-emerald-50', text: 'text-emerald-700', icon: CheckCircle2, word: 'Green' },
@@ -96,25 +96,7 @@ export function TrustPanel() {
         </form>
       </Card>
 
-      {busy && progress && (
-        <Card className="flex items-center gap-4 p-4">
-          <div className="flex-1">
-            <p className="text-sm font-medium text-slate-700">
-              {progress.phase}
-              {progress.total > 0 && ` · ${progress.done} / ${progress.total}`}
-            </p>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-              <div
-                className={`h-full bg-brand-500 transition-all ${progress.total ? '' : 'w-1/3 animate-pulse'}`}
-                style={progress.total ? { width: `${Math.round((progress.done / progress.total) * 100)}%` } : undefined}
-              />
-            </div>
-          </div>
-          <Button variant="secondary" onClick={cancel}>
-            <X size={16} /> Cancel
-          </Button>
-        </Card>
-      )}
+      {busy && progress && <ProgressCard {...progress} onCancel={cancel} />}
 
       {report && !busy && <TrustResults report={report} />}
     </div>

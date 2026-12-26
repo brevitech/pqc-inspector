@@ -33,6 +33,17 @@ Paste a GitHub repo someone asked you to install and get a 0-100 credibility sco
 - **IOCs** (`src/lib/trust/ioc.ts`): seeded from Unit 42's 2026-12-05 report on index.md files targeting AI agents (`gitcopies[.]com`, one SHA-256).
 - **Score:** weighted categories (AI-agent 20, trust 20, supply chain 15, vulnerabilities 15, practices 15, code 10, PQC 5). Caps make only a clean repo score high: critical finding or critical vuln = red (max 35); a category at 0 = red (max 39); any high = max 49; any medium or unrated vuln = max 69; any low = max 89. Missing Scorecard counts as 50.
 
+## Local Model Vetting (`#model`)
+
+Paste a Hugging Face model link before downloading and get a red / amber / green verdict. Follows [InsiderLLM's guide](https://insiderllm.com/guides/vet-local-model/). Code is in `src/lib/model/`.
+
+- **No full download:** reads GGUF and safetensors headers with HTTP range requests, plus small text files, all pinned to one commit. If a server ignores the range, the read stops early.
+- **Checks:** uploader and base model; pickle and program files; Hugging Face's own scan results; `auto_map` (trust_remote_code) and bundled Python; chat template triggers, links, commands, orders, encoded text and sandbox escapes; data after the last tensor or between tensors; templates or tensors that differ between GGUF files.
+- **GGUF repos:** reads three files by default, or the file or quantization in the link. A button checks them all.
+- **Downloaded files:** checks a local GGUF or safetensors file and compares its SHA-256 with the published one. Nothing is uploaded.
+- **Verdict:** any critical or high finding is red. A medium finding, or anything that could not be read, is amber.
+- **Cannot see:** behaviour trained into the weights. Private and gated model files cannot be read.
+
 ## Rules
 
 Detection rules live in [`shared/rules/crypto-rules.json`](shared/rules/crypto-rules.json) and are written in the common subset of JavaScript and Python regex syntax, so the v0.2 Python backend can reuse them unchanged. [`shared/rules/test-vectors.json`](shared/rules/test-vectors.json) is run by both the JS tests and `scripts/validate_rules.py` in CI to keep the two engines in step.
@@ -55,7 +66,7 @@ Pushing to `main` runs `.github/workflows/deploy.yml`, which tests, builds and d
 
 ## Security and privacy
 
-- No source code is stored or sent to any server. GitHub scans only talk to `api.github.com` and `raw.githubusercontent.com`.
+- No source code is stored or sent to any server. GitHub scans only talk to `api.github.com` and `raw.githubusercontent.com`. Model checks talk to `huggingface.co` and its file servers (`*.hf.co`).
 - `.env` files are never read; private keys are reported by header only.
 - Scanned code is rendered as text, never as HTML, under a strict Content Security Policy.
 - ZIP limits: 100 MB archive, 2 MB per file, 200 MB total, compression ratio check, nested archives not expanded.

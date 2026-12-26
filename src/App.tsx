@@ -1,25 +1,30 @@
 import { useEffect, useState } from 'react'
-import { ShieldCheck, Lock, GitBranch, X, Atom, ScanSearch } from 'lucide-react'
+import { ShieldCheck, Lock, GitBranch, Atom, ScanSearch, Boxes } from 'lucide-react'
 import { InputPanel } from './components/InputPanel'
 import { TrustPanel } from './components/TrustReport'
+import { ModelPanel } from './components/ModelVetting'
 import { Results } from './components/Results'
-import { Button, Card } from './components/ui'
+import { ProgressCard } from './components/ui'
 import { useScanner } from './lib/useScanner'
 import { DEMO_FILES } from './lib/samples'
 import { ruleset } from './lib/rules'
 import { APP_VERSION } from './lib/report'
 
+type View = 'pqc' | 'trust' | 'model'
+const viewFromHash = (): View => (location.hash === '#trust' ? 'trust' : location.hash === '#model' ? 'model' : 'pqc')
+
 export default function App() {
   const { run, runTls, cancel, busy, progress, result, error } = useScanner()
-  const [view, setView] = useState<'pqc' | 'trust'>(() => (location.hash === '#trust' ? 'trust' : 'pqc'))
+  const [view, setView] = useState<View>(viewFromHash)
   useEffect(() => {
-    const onHash = () => setView(location.hash === '#trust' ? 'trust' : 'pqc')
+    const onHash = () => setView(viewFromHash())
     addEventListener('hashchange', onHash)
     return () => removeEventListener('hashchange', onHash)
   }, [])
   const views = [
     { id: 'pqc' as const, label: 'PQC Readiness Report', icon: Atom, hash: '#' },
     { id: 'trust' as const, label: 'GitHub Repo Trust Report', icon: ScanSearch, hash: '#trust' },
+    { id: 'model' as const, label: 'Local Model Vetting', icon: Boxes, hash: '#model' },
   ]
 
   return (
@@ -41,13 +46,13 @@ export default function App() {
       </header>
 
       <nav className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl gap-1 px-4">
+        <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4">
           {views.map(({ id, label, icon: Icon, hash }) => (
             <a
               key={id}
               href={hash}
               aria-current={view === id ? 'page' : undefined}
-              className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-medium ${view === id ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+              className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-medium ${view === id ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
             >
               <Icon size={16} /> {label}
             </a>
@@ -55,7 +60,18 @@ export default function App() {
         </div>
       </nav>
 
-      {view === 'trust' ? (
+      {view === 'model' ? (
+        <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
+          <section className="max-w-3xl">
+            <h2 className="text-2xl font-bold text-slate-900">Local Model Vetting</h2>
+            <p className="mt-1 text-lg text-slate-700">Is this AI model safe to run on your computer?</p>
+            <p className="mt-2 text-slate-600">
+              Paste a Hugging Face link before you download. This checks who uploaded the model, files that can run code, instructions hidden in the chat template, and data hidden in GGUF and safetensors files.
+            </p>
+          </section>
+          <ModelPanel />
+        </main>
+      ) : view === 'trust' ? (
         <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
           <section className="max-w-3xl">
             <h2 className="text-2xl font-bold text-slate-900">GitHub Repo Trust Report</h2>
@@ -83,25 +99,7 @@ export default function App() {
           onTls={runTls}
         />
 
-        {busy && progress && (
-          <Card className="flex items-center gap-4 p-4">
-            <div className="flex-1">
-              <p className="text-sm font-medium text-slate-700">
-                {progress.phase}
-                {progress.total > 0 && ` · ${progress.done} / ${progress.total}`}
-              </p>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className={`h-full bg-brand-500 transition-all ${progress.total ? '' : 'w-1/3 animate-pulse'}`}
-                  style={progress.total ? { width: `${Math.round((progress.done / progress.total) * 100)}%` } : undefined}
-                />
-              </div>
-            </div>
-            <Button variant="secondary" onClick={cancel}>
-              <X size={16} /> Cancel
-            </Button>
-          </Card>
-        )}
+        {busy && progress && <ProgressCard {...progress} onCancel={cancel} />}
 
         {error && <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
 

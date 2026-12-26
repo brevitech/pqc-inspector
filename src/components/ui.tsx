@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { X } from 'lucide-react'
 import type { Severity } from '../lib/types'
 
 export const SEV_STYLES: Record<Severity, string> = {
@@ -41,5 +42,27 @@ export function Button({
     <button type={type} title={title} onClick={onClick} disabled={disabled} className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed ${v}`}>
       {children}
     </button>
+  )
+}
+
+export function ProgressCard({ phase, done, total, onCancel }: { phase: string; done: number; total: number; onCancel: () => void }) {
+  return (
+    <Card className="flex items-center gap-4 p-4">
+      <div className="flex-1">
+        <p className="text-sm font-medium text-slate-700">
+          {phase}
+          {total > 0 && ` · ${done} / ${total}`}
+        </p>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+          <div
+            className={`h-full bg-brand-500 transition-all ${total ? '' : 'w-1/3 animate-pulse'}`}
+            style={total ? { width: `${Math.round((done / total) * 100)}%` } : undefined}
+          />
+        </div>
+      </div>
+      <Button variant="secondary" onClick={onCancel}>
+        <X size={16} /> Cancel
+      </Button>
+    </Card>
   )
 }
