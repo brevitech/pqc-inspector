@@ -8,7 +8,7 @@ import { analyzeFile, classify, showEvidence } from '../trust/rules'
 import { fetchModelInfo, fetchUploader, fileUrl, HF, type HubFile, type ModelInfo, type ModelRef, type Uploader } from './hf'
 import { formatOf, readHeader, type ModelHeader } from './formats'
 import { fileSource, urlSource, type ByteSource } from './reader'
-import { analyzeTemplate, templatesFromJson } from './template'
+import { analyzeTemplate, escapeRe, templatesFromJson } from './template'
 
 export type ModelArea = 'source' | 'format' | 'code' | 'template' | 'data'
 
@@ -190,7 +190,7 @@ export function pickGguf(files: HubFile[], ref: Pick<ModelRef, 'file' | 'quant'>
   if (ref.file && formatOf(ref.file) === 'gguf') return all.filter((f) => series(f.path) === series(ref.file!))
   if (ref.quant && ref.quant !== 'latest') {
     const q = ref.quant.toLowerCase()
-    const hit = all.filter((f) => new RegExp(`(^|[^a-z0-9])${q.replace(/[.-]/g, '\\$&')}([^a-z0-9_]|$)`).test(f.path.toLowerCase()))
+    const hit = all.filter((f) => new RegExp(`(^|[^a-z0-9])${escapeRe(q)}([^a-z0-9_]|$)`).test(f.path.toLowerCase()))
     if (hit.length) return hit
   }
   const pref = (p: string) => (/q4_k_m/i.test(p) ? 0 : /q[458]_/i.test(p) ? 1 : 2)

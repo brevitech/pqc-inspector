@@ -12,6 +12,8 @@ export interface TemplateFinding {
   evidence: string
 }
 
+export const escapeRe = (s: string) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+
 const lineOf = (text: string, i: number) => text.slice(0, i).split('\n').length
 
 // Literals that ordinary templates compare message text with: <think>, [TOOL_CALLS], /no_think, content-part names.
@@ -32,8 +34,8 @@ function contentTriggers(t: string): { index: number; text: string; literal: str
   const vars = new Set<string>()
   for (let pass = 0; pass < 3; pass++)
     for (const m of t.matchAll(/\{%-?\s*set\s+([\w.]+)\s*=([\s\S]{0,400}?)-?%\}/g))
-      if (contentExpr.test(m[2]) || [...vars].some((v) => new RegExp(`(?<![\\w.])${v.replace(/\./g, '\\.')}(?!\\w)`).test(m[2]))) vars.add(m[1])
-  const names = ['content', ...[...vars].map((v) => v.replace(/\./g, '\\.'))].join('|')
+      if (contentExpr.test(m[2]) || [...vars].some((v) => new RegExp(`(?<![\\w.])${escapeRe(v)}(?!\\w)`).test(m[2]))) vars.add(m[1])
+  const names = ['content', ...[...vars].map(escapeRe)].join('|')
   const subject = `(?:[\\w.\\[\\]'"()|: -]{0,80}(?:\\.|\\[\\s*['"]|(?<![\\w'"])))?(?<![\\w])(?:${names})(?:['"]\\s*\\])?(?:\\s*\\|\\s*\\w+|\\.\\w+\\(\\s*\\))*`
   const lit = `(?:'([^'\\n]*)'|"([^"\\n]*)")`
   const tests = [
